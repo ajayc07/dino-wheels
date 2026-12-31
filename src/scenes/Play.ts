@@ -569,7 +569,7 @@ export class Play extends Phaser.Scene {
     if (this.guideTarget) goal = this.guideTarget;
     else if (this.bossOn) goal = { x: this.bossX, y: this.bossY };
     else for (const e of this.eggs) { const d = dist(this.px, this.py, e.x, e.y); if (d < bd) { bd = d; goal = e; } }
-    if (!goal || dist(this.px, this.py, goal.x, goal.y) < (this.guideMode ? 200 : 330)) { this.arrow.setVisible(false); return; }
+    if (this.won || !goal || dist(this.px, this.py, goal.x, goal.y) < (this.guideMode ? 200 : 330)) { this.arrow.setVisible(false); return; }
     const a = Math.atan2(goal.y - this.py, goal.x - this.px), r = 140 + Math.sin(this.time.now / 160) * 10;
     this.arrow.setVisible(true).setPosition(this.px + Math.cos(a) * r, this.py + Math.sin(a) * r).setRotation(a);
   }
