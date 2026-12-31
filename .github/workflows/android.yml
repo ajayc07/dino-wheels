@@ -1,0 +1,29 @@
+name: Android app
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - run: npm ci
+      - run: npm run android
+      # Same debug key every build, so a new APK installs over the old one.
+      - run: mkdir -p ~/.android && cp signing/debug.keystore ~/.android/debug.keystore
+      - run: cd android && chmod +x gradlew && ./gradlew assembleDebug --no-daemon
+      - run: cp android/app/build/outputs/apk/debug/app-debug.apk dino-wheels.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: dino-wheels-apk, path: dino-wheels.apk }
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view latest >/dev/null 2>&1 || gh release create latest --title "Latest Android app" --notes "Download dino-wheels.apk on the device and install it."
+          gh release upload latest dino-wheels.apk --clobber
