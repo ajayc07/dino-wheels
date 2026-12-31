@@ -18,7 +18,7 @@ jobs:
       - run: npm run android
       # Same debug key every build, so a new APK installs over the old one.
       - run: mkdir -p ~/.android && cp signing/debug.keystore ~/.android/debug.keystore
-      - run: cd android && chmod +x gradlew && ./gradlew assembleDebug --no-daemon
+      - run: cd android && chmod +x gradlew && ANDROID_USER_HOME="$HOME/.android" ./gradlew assembleDebug --no-daemon
       - run: cp android/app/build/outputs/apk/debug/app-debug.apk dino-wheels.apk
       - uses: actions/upload-artifact@v4
         with: { name: dino-wheels-apk, path: dino-wheels.apk }
