@@ -1,5 +1,12 @@
 import { save, persist } from './save';
 
+const LOUD = [0.3, 0.7, 1.1];
+/** Applies the sound switch and the volume. */
+export function applyVolume(): void { if (ctx) master.gain.value = save.muted ? 0 : LOUD[save.volume] ?? 0.7; }
+let hush = false;
+/** No music on the good-night screen. */
+export function setHush(on: boolean): void { hush = on; }
+
 /** All sound is synthesised, so there are no audio files to load or license. */
 let ctx: AudioContext | null = null;
 let master: GainNode, engineOsc: OscillatorNode, engineGain: GainNode;
@@ -11,7 +18,7 @@ export function unlockAudio(): void {
     if (!AC) return;
     const c: AudioContext = new AC();
     ctx = c;
-    master = c.createGain(); master.gain.value = save.muted ? 0 : 0.7; master.connect(c.destination);
+    master = c.createGain(); applyVolume(); master.connect(c.destination);
     engineOsc = c.createOscillator(); engineOsc.type = 'sawtooth'; engineOsc.frequency.value = 55;
     const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 320;
     engineGain = c.createGain(); engineGain.gain.value = 0;
@@ -25,7 +32,7 @@ export function unlockAudio(): void {
 }
 export function toggleMute(): boolean {
   save.muted = !save.muted; persist();
-  if (ctx) master.gain.value = save.muted ? 0 : 0.7;
+  applyVolume();
   return save.muted;
 }
 export function engine(amount: number): void {
@@ -57,6 +64,7 @@ export const sfx = {
   mega: () => seq([262, 330, 392, 523, 659, 784, 1047], 0.08, 'square', 0.1),
   roar: () => { tone(150, 0.9, 'sawtooth', 0.22, 0, -100); tone(97, 0.9, 'square', 0.12, 0.02, -50); },
   jump: () => tone(220, 0.3, 'sine', 0.3, 0, 520),
+  lullaby: () => seq([659, 523, 587, 392, 523, 440, 392], 0.42, 'sine', 0.16),
   ding: () => seq([1319, 1760], 0.12, 'sine', 0.2),
   stomp: () => tone(90, 0.18, 'sine', 0.5, 0, -50),
   win: () => seq([523, 523, 523, 659, 784, 659, 784, 1047, 1047], 0.14, 'triangle', 0.3)
@@ -66,7 +74,7 @@ export function setTense(on: boolean): void { tense = on; }
 const TUNE = [0, 7, 9, 7, 4, 0, 2, -1, 4, 7, 12, 9, 7, 4, 2, -1];
 const BASS = [0, 0, -3, -3, -7, -7, -5, -5];
 function music(): void {
-  if (!ctx || ctx.state !== 'running' || save.muted) return;
+  if (!ctx || ctx.state !== 'running' || save.muted || hush) return;
   const len = tense ? 0.17 : 0.24;
   if (nextNote < ctx.currentTime) nextNote = ctx.currentTime;
   while (nextNote < ctx.currentTime + 0.2) {

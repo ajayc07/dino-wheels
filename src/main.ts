@@ -3,6 +3,8 @@ import { Boot } from './scenes/Boot';
 import { Title } from './scenes/Title';
 import { Play } from './scenes/Play';
 import { Hud } from './scenes/Hud';
+import { Parent } from './scenes/Parent';
+import { Rest } from './scenes/Rest';
 import { VIEW_H } from './config';
 import { unlockAudio } from './audio';
 
@@ -17,7 +19,7 @@ const game = new Phaser.Game({
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
   input: { activePointers: 4 },
   render: { antialias: true, powerPreference: 'high-performance' },
-  scene: [Boot, Title, Play, Hud]
+  scene: [Boot, Title, Play, Hud, Parent, Rest]
 });
 
 // Rotating, entering full screen or the Android bars hiding changes the width: lay out the menus again.
@@ -27,7 +29,7 @@ window.addEventListener('resize', () => {
   resizeTimer = window.setTimeout(() => {
     if (game.scale.width === viewW()) return;
     game.scale.setGameSize(viewW(), VIEW_H);
-    for (const key of ['Title', 'Hud']) if (game.scene.isActive(key)) game.scene.getScene(key).scene.restart();
+    for (const key of ['Title', 'Hud', 'Parent', 'Rest']) if (game.scene.isActive(key)) game.scene.getScene(key).scene.restart();
   }, 150);
 });
 // Browsers allow sound only after a tap or key press (a joystick press does not always count).

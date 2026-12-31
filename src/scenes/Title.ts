@@ -1,12 +1,12 @@
 import Phaser from 'phaser';
 import { PAINTS, DINO_KINDS } from '../config';
 import { input, pollInput, swallow } from '../input';
-import { save, persist } from '../save';
+import { save, persist, timeLeft } from '../save';
 import { sfx, unlockAudio, engine } from '../audio';
 import { makeIsland } from '../art';
 
 /**
- * Start menu. Two rows: truck colours on top, then Learn and Play.
+ * Start menu. Two rows: truck colours on top, then Learn, Play and the grown-ups' gear (hold 3 seconds).
  * Stick or arrows move, A / OK picks; touch and mouse just tap.
  */
 export class Title extends Phaser.Scene {
@@ -15,11 +15,12 @@ export class Title extends Phaser.Scene {
   private learn!: Phaser.GameObjects.Container;
   private play!: Phaser.GameObjects.Container;
   private ring!: Phaser.GameObjects.Graphics;
+  private gear!: Phaser.GameObjects.Container; private gearTouch = false; private gearKey = false; private gearMs = 0;
   private row = 1; private focus = 1; private heldX = false; private heldY = false;
   constructor() { super('Title'); }
 
   create(): void {
-    engine(0); swallow(); this.heldX = this.heldY = true; this.dots = [];
+    engine(0); swallow(); this.heldX = this.heldY = true; this.dots = []; this.gearTouch = this.gearKey = false; this.gearMs = 0;
     // First time: the Learn button is chosen and sparkles.
     this.row = 1; this.focus = save.guided ? 1 : 0;
     const w = this.scale.width, h = this.scale.height, cx = w / 2;
@@ -54,6 +55,15 @@ export class Title extends Phaser.Scene {
     ]).setSize(150, 150).setInteractive({ useHandCursor: true });
     this.play.on('pointerdown', () => this.go(false));
 
+    // Grown-ups: a small grey gear that only opens when held, then asks a sum.
+    const cog = this.add.graphics();
+    cog.fillStyle(0xffffff);
+    for (let i = 0; i < 8; i++) { const a = (i * Math.PI) / 4; cog.fillCircle(Math.cos(a) * 17, Math.sin(a) * 17, 6); }
+    cog.fillCircle(0, 0, 17); cog.fillStyle(0x59606f); cog.fillCircle(0, 0, 7);
+    this.gear = this.add.container(cx + 180, 600, [this.add.circle(0, 0, 36, 0x59606f).setStrokeStyle(4, 0xffffff, 0.7), cog]).setSize(84, 84).setInteractive({ useHandCursor: true });
+    this.gear.on('pointerdown', () => { this.gearTouch = true; this.gearMs = 0; });
+    for (const e of ['pointerup', 'pointerout']) this.gear.on(e, () => { this.gearTouch = false; });
+
     for (let i = 0; i < Math.min(save.wins, 10); i++) this.add.image(60 + i * 64, h - 48, `${DINO_KINDS[i % 4]}${i % 6}`).setScale(0.65);
     if (save.hatched) {
       this.add.image(w - 130, h - 50, 'egg0-2').setScale(0.7);
@@ -69,16 +79,24 @@ export class Title extends Phaser.Scene {
   }
   private go(guide: boolean): void {
     unlockAudio(); sfx.boost();
+    if (timeLeft() <= 0) { this.scene.start('Rest'); return; }
     this.scene.start('Play', { guide });
   }
-  update(): void {
+  update(_t: number, dms: number): void {
     pollInput();
-    if (input.okPressed || input.fireMenu) return this.go(this.row === 1 && this.focus === 0);
+    const onGear = this.row === 1 && this.focus === 2, press = input.okPressed || input.fireMenu;
+    if (onGear && press) { this.gearKey = true; this.gearMs = 0; }
+    if (this.gearKey && !(input.jump || input.fire)) { this.gearKey = false; if (onGear) this.focus = 1; } // a short press just goes back to Play
+    if (this.gearTouch || this.gearKey) {
+      this.gearMs += Math.min(dms, 50);
+      if (this.gearMs > 3000) { this.scene.start('Parent'); return; }
+    } else this.gearMs = 0;
+    if (press && !onGear) return this.go(this.row === 1 && this.focus === 0);
     const dx = input.x > 0.5 ? 1 : input.x < -0.5 ? -1 : 0, dy = input.y > 0.5 ? 1 : input.y < -0.5 ? -1 : 0;
     if (dx && !this.heldX) {
       unlockAudio();
       if (this.row === 0) this.pick(save.paint + dx);
-      else if (this.focus !== (dx > 0 ? 1 : 0)) { this.focus = dx > 0 ? 1 : 0; sfx.coin(); }
+      else { const f = Phaser.Math.Clamp(this.focus + dx, 0, 2); if (f !== this.focus) { this.focus = f; sfx.coin(); } }
     }
     if (dy && !this.heldY && this.row !== (dy > 0 ? 1 : 0)) { this.row = dy > 0 ? 1 : 0; sfx.coin(); }
     this.heldX = dx !== 0; this.heldY = dy !== 0;
@@ -90,9 +108,10 @@ export class Title extends Phaser.Scene {
     this.learn.setScale(this.row === 1 && this.focus === 0 ? 1.12 * big : 0.9);
     this.play.setScale(this.row === 1 && this.focus === 1 ? 1.12 * big : 0.9);
     const g = this.ring.clear();
-    const target = this.row === 0 ? this.dots[save.paint] : this.focus === 0 ? this.learn : this.play;
-    const r = this.row === 0 ? 52 : this.focus === 0 ? 80 : 92;
+    const target = this.row === 0 ? this.dots[save.paint] : [this.learn, this.play, this.gear][this.focus];
+    const r = this.row === 0 ? 52 : [80, 92, 50][this.focus];
     g.lineStyle(8, 0xffffff, 0.6 + Math.sin(t / 150) * 0.4); g.strokeCircle(target.x, target.y, r * (this.row === 0 ? 1 : big));
+    if (this.gearMs > 0) { g.lineStyle(10, 0xfff36b); g.beginPath(); g.arc(this.gear.x, this.gear.y, 50, -Math.PI / 2, -Math.PI / 2 + (this.gearMs / 3000) * Math.PI * 2); g.strokePath(); }
     // A sparkle on Learn until he has done it once.
     if (!save.guided && Math.floor(t / 400) % 2) { g.fillStyle(0xfff36b); g.fillCircle(this.learn.x + 50, this.learn.y - 50, 9); }
   }

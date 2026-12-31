@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import type { Device } from './input';
+import { padLabels, type Device } from './input';
 import type { LessonId } from './scenes/Play';
 
 /**
@@ -26,6 +26,9 @@ function press(s: S, target: Phaser.GameObjects.GameObject): void {
 }
 
 function padCard(s: S, lesson: LessonId): Phaser.GameObjects.GameObject[] {
+  // Glow the buttons that really do this, also after a grown-up has changed them.
+  const names = lesson === 'move' ? [] : padLabels(lesson === 'jump' ? 'jump' : lesson === 'shoot' ? 'fire' : 'boost');
+  const has = (n: string) => names.includes(n);
   const g = s.add.graphics();
   g.fillStyle(0x3a4150); g.lineStyle(5, OUT);
   g.fillCircle(-112, 26, 46); g.strokeCircle(-112, 26, 46); g.fillCircle(112, 26, 46); g.strokeCircle(112, 26, 46);
@@ -39,8 +42,8 @@ function padCard(s: S, lesson: LessonId): Phaser.GameObjects.GameObject[] {
     items.push(r, label(s, x, -64, t, 15));
     if (on) { items.splice(1, 0, glow(s, x, -64, 30)); press(s, r); }
   };
-  shoulder(-104, 'LB', lesson === 'turbo');
-  shoulder(104, 'RB', lesson === 'shoot');
+  shoulder(-104, has('LT') && !has('LB') ? 'LT' : 'LB', has('LB') || has('LT'));
+  shoulder(104, has('RT') && !has('RB') ? 'RT' : 'RB', has('RB') || (has('RT') && !has('LB')));
   const knob = s.add.circle(-82, -10, 18, 0x9aa3b5).setStrokeStyle(4, OUT);
   if (lesson === 'move') {
     items.push(glow(s, -82, -10, 34), glow(s, -50, 36, 28));
@@ -48,10 +51,10 @@ function padCard(s: S, lesson: LessonId): Phaser.GameObjects.GameObject[] {
   }
   items.push(knob);
   const face = [
-    { x: 92, y: -24, t: 'Y', c: 0xf4b21b, on: lesson === 'turbo' },
-    { x: 122, y: 4, t: 'B', c: 0xe8432e, on: lesson === 'shoot' },
-    { x: 92, y: 32, t: 'A', c: 0x39b54a, on: lesson === 'jump' },
-    { x: 62, y: 4, t: 'X', c: 0x2f7de8, on: lesson === 'shoot' }
+    { x: 92, y: -24, t: 'Y', c: 0xf4b21b, on: has('Y') },
+    { x: 122, y: 4, t: 'B', c: 0xe8432e, on: has('B') },
+    { x: 92, y: 32, t: 'A', c: 0x39b54a, on: has('A') },
+    { x: 62, y: 4, t: 'X', c: 0x2f7de8, on: has('X') }
   ];
   for (const f of face) {
     if (f.on) items.push(glow(s, f.x, f.y, 24));

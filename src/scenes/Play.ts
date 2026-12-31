@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { WORLD, LAKE, VOLCANO, EGGS_TOTAL, EGGS_FOR_BOSS, BOSS_HITS, POWER_FULL, MEGA_MS, SPEED, JUMP_MS, DINO_KINDS, DINO_COLORS, THEMES, islandDist, isWater } from '../config';
 import { ISLAND_SCALE, makeIsland } from '../art';
 import { input, pollInput, swallow, rumble } from '../input';
-import { save, persist } from '../save';
+import { save, persist, addPlay, timeLeft } from '../save';
 import { sfx, engine, setTense, toggleMute } from '../audio';
 
 type Img = Phaser.GameObjects.Image;
@@ -32,6 +32,7 @@ export class Play extends Phaser.Scene {
   hatched = 0; power = 0; megaLeft = 0; flyLeft = 0; jumpLeft = 0;
   guideMode = false; lesson = 0; lessonCount = 0; lessonIdle = 0; lessonWait = 0; guideDone = false;
   private guideTarget?: Img;
+  private still = 0; private unsaved = 0;
   bossHp = 0; bossOn = false; won = false; paused = false;
   private heading = 0; private kx = 0; private ky = 0; private turbo = 0; private turboCool = 0;
   private fireCool = 0; private idleFire = 0; private bumpCool = 0; private stepT = 0; private trailT = 0;
@@ -47,7 +48,7 @@ export class Play extends Phaser.Scene {
 
   create(data?: { guide?: boolean }): void {
     Object.assign(this, {
-      guideMode: !!data?.guide, lesson: 0, lessonCount: 0, lessonIdle: 0, lessonWait: 0, guideDone: false, guideTarget: undefined, jumpLeft: 0,
+      guideMode: !!data?.guide, lesson: 0, lessonCount: 0, lessonIdle: 0, lessonWait: 0, guideDone: false, guideTarget: undefined, jumpLeft: 0, still: 0, unsaved: 0,
       px: START.x, py: START.y, hatched: 0, power: 0, megaLeft: 0, flyLeft: 0, bossHp: 0, bossOn: false, won: false, paused: false,
       heading: -Math.PI / 2, kx: 0, ky: 0, turbo: 0, turboCool: 0, fireCool: 500, idleFire: 0, bumpCool: 0, stepT: 0, trailT: 0,
       winShown: false, solids: [], eggs: [], critters: [], shots: [], coins: [], balls: [], ramps: [], followers: [], trail: [], boss: undefined, bossAge: 0, wasWater: false
@@ -76,7 +77,7 @@ export class Play extends Phaser.Scene {
     this.scene.launch('Hud');
     const hidden = () => { if (document.hidden && !this.won) this.setPaused(true); };
     document.addEventListener('visibilitychange', hidden);
-    this.events.once('shutdown', () => { document.removeEventListener('visibilitychange', hidden); this.scene.stop('Hud'); engine(0); });
+    this.events.once('shutdown', () => { document.removeEventListener('visibilitychange', hidden); this.scene.stop('Hud'); engine(0); persist(); });
   }
 
   // ---------- setup ----------
@@ -225,6 +226,14 @@ export class Play extends Phaser.Scene {
       return;
     }
     if (input.pausePressed) return this.setPaused(true);
+    // Grown-ups' daily play time: a calm moon screen when it is used up.
+    const real = Math.min(dms, 1000);
+    addPlay(real); this.unsaved += real;
+    if (this.unsaved > 5000) { this.unsaved = 0; persist(); }
+    if (timeLeft() <= 0) { this.scene.start('Rest'); return; }
+    // Nobody playing for a while: pause.
+    this.still = input.x || input.y || input.fire || input.boost || input.jump ? 0 : this.still + real;
+    if (this.still > 150000) { this.still = 0; return this.setPaused(true); }
     const dt = Math.min(dms, 50) / 1000, ms = dt * 1000;
     this.drive(dt, ms);
     this.cannon(ms);

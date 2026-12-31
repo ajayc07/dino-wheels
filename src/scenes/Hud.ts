@@ -4,7 +4,7 @@ import { buildCoach } from '../coach';
 import { EGGS_FOR_BOSS, BOSS_HITS, POWER_FULL, MEGA_MS } from '../config';
 import { input, swallow } from '../input';
 import { toggleMute, sfx } from '../audio';
-import { save } from '../save';
+import { save, timeLeft } from '../save';
 
 /** Counters, power bar, touch controls, pause and the win screen. */
 export class Hud extends Phaser.Scene {
@@ -19,6 +19,7 @@ export class Hud extends Phaser.Scene {
   private coach?: Phaser.GameObjects.Container; private coachKey = ''; private dots!: Phaser.GameObjects.Graphics;
   private ripple!: Phaser.GameObjects.Graphics; private nudgeAt = 0;
   private tapped = new Set<string>();
+  private moon!: Phaser.GameObjects.Graphics;
   private drawSound!: () => void; private mutedShown = false;
 
   constructor() { super('Hud'); }
@@ -50,10 +51,14 @@ export class Hud extends Phaser.Scene {
       this.buttons.push({ x, y, r: r + 20, key, img: c });
     };
     // Right thumb: big green Jump, blue Shoot beside it, orange Turbo above.
-    button(w - 115, h - 115, 74, 'jump', 0x39b54a, 'up');
-    button(w - 285, h - 90, 62, 'fire', 0x2f9fe8, 'bubble');
-    button(w - 130, h - 290, 52, 'boost', 0xff8a1f, 'arrow');
+    const k = save.btn;
+    button(w - 115 * k, h - 115 * k, 74 * k, 'jump', 0x39b54a, 'up');
+    button(w - 285 * k, h - 90 * k, 62 * k, 'fire', 0x2f9fe8, 'bubble');
+    button(w - 130 * k, h - 290 * k, 52 * k, 'boost', 0xff8a1f, 'arrow');
     this.ripple = this.add.graphics();
+    // A small moon in the last minute of today's play time.
+    this.moon = this.add.graphics({ x: w / 2, y: h - 48 }).setVisible(false);
+    this.moon.fillStyle(0x1a237e); this.moon.fillCircle(0, 0, 30); this.moon.fillStyle(0xfff59d); this.moon.fillCircle(0, 0, 22); this.moon.fillStyle(0x1a237e); this.moon.fillCircle(10, -6, 18);
     this.dots = this.add.graphics();
 
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
@@ -154,6 +159,7 @@ export class Hud extends Phaser.Scene {
   update(): void {
     const p = this.play, w = this.scale.width, h = this.scale.height;
     this.pauseLayer.setVisible(p.paused);
+    this.moon.setVisible(timeLeft() < 60000).setScale(1 + Math.sin(this.time.now / 300) * 0.08);
     if (this.mutedShown !== save.muted) { this.mutedShown = save.muted; this.drawSound(); }
     if (this.winReady && (input.okPressed || input.fireMenu)) return this.again();
     this.updateCoach();

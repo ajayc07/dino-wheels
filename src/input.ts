@@ -1,3 +1,5 @@
+import { save, Bind, PadAction, PadMap } from './save';
+
 /** One input model for gamepad, keyboard, TV remote and touch. Game code only reads `input`. */
 export type Device = 'pad' | 'keys' | 'touch';
 
@@ -35,6 +37,35 @@ const REST_MS = 250, rest = { fire: 0, pause: 0, mute: 0, ok: 0, back: 0 };
 let lastPoll = 0;
 const down = (...k: string[]) => k.some((c) => keys.has(c) || tapped.has(c));
 
+const btns = (...n: number[]): Bind[] => n.map((b) => ({ b }));
+/** Xbox layout: A jump, B / X / RB shoot, Y / LB / LT / RT turbo, Start pause, Select sound. */
+const XBOX: PadMap = { jump: btns(0), fire: btns(1, 2, 5), boost: btns(3, 4, 6, 7), pause: btns(9), mute: btns(8) };
+/** A common "PS3/PC" joystick outside Xbox mode numbers its buttons differently (measured on a real one). */
+const PC_PAD: PadMap = { jump: btns(2), fire: btns(1, 3, 5), boost: btns(0, 4, 6, 7), pause: btns(9, 12), mute: btns(8) };
+/** The grown-ups' choice for this joystick, or the usual layout. */
+export function padMap(p: Gamepad): PadMap {
+  return save.pads[p.id] ?? (p.mapping !== 'standard' && /2563.*0575/.test(p.id) ? PC_PAD : XBOX);
+}
+/** The names printed on the buttons that do this on the joystick in use, for the Learn card. */
+export function padLabels(a: PadAction): string[] {
+  const p = (navigator.getGamepads ? [...navigator.getGamepads()] : []).find((g) => !!g);
+  const names = p && p.mapping !== 'standard' && /2563.*0575/.test(p.id) ? ['Y', 'B', 'A', 'X', 'LB', 'RB', 'LT', 'RT'] : ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT'];
+  return ((p ? padMap(p) : XBOX)[a] ?? []).map((k) => ('b' in k ? names[k.b] ?? '' : ''));
+}
+const isHat = (rest: number) => Math.abs(rest) > 1.05;
+export function bindDown(p: Gamepad, k: Bind): boolean {
+  if ('b' in k) return !!p.buttons[k.b]?.pressed;
+  const v = p.axes[k.a] ?? k.rest;
+  return isHat(k.rest) ? Math.abs(v - k.v) < 0.1 : (v - k.rest) * Math.sign(k.v - k.rest) > 0.5;
+}
+/** Outside Xbox mode the d-pad is often one axis: eight steps clockwise from up, out of range when let go. */
+function hat(p: Gamepad): [number, number] {
+  if (p.mapping === 'standard' || p.axes.length < 10) return [0, 0];
+  const s = (p.axes[9] + 1) * 3.5, n = Math.round(s);
+  if (n < 0 || n > 7 || Math.abs(s - n) > 0.1) return [0, 0];
+  return [Math.sign(Math.round(Math.sin(n * Math.PI / 4) * 2)), -Math.sign(Math.round(Math.cos(n * Math.PI / 4) * 2))];
+}
+
 export function pollInput(): void {
   let x = 0, y = 0;
   if (down('ArrowLeft', 'KeyA')) x -= 1;
@@ -58,15 +89,16 @@ export function pollInput(): void {
     const ax = p.axes[0] ?? 0, ay = p.axes[1] ?? 0;
     let used = false;
     if (Math.hypot(ax, ay) > 0.25) { x += ax; y += ay; used = true; }
-    if (b(14)) x -= 1;
-    if (b(15)) x += 1;
-    if (b(12)) y -= 1;
-    if (b(13)) y += 1;
-    // Xbox layout: A jump, B / X / RB shoot, Y / LB / LT / RT turbo, Start pause, Select sound.
-    const j = b(0), f = b(1) || b(2) || b(5), t = b(3) || b(4) || b(6) || b(7);
-    if (used || j || f || t || b(9) || b(12) || b(13) || b(14) || b(15)) input.device = 'pad';
-    now.jump ||= j; now.fire ||= f; now.boost ||= t; now.pause ||= b(9); now.mute ||= b(8);
-    now.ok ||= j; now.back ||= b(1);
+    const map = padMap(p), on = (l?: Bind[]) => !!l?.some((k) => bindDown(p, k));
+    // Buttons 12 to 15 are the d-pad, unless this joystick uses the number for something else.
+    const taken = (i: number) => Object.values(map).some((l) => l?.some((k) => 'b' in k && k.b === i));
+    const d = (i: number) => b(i) && !taken(i), [hx, hy] = hat(p);
+    const dx = (d(15) ? 1 : 0) - (d(14) ? 1 : 0) + hx, dy = (d(13) ? 1 : 0) - (d(12) ? 1 : 0) + hy;
+    x += dx; y += dy;
+    const j = on(map.jump), f = on(map.fire), t = on(map.boost), ps = on(map.pause);
+    if (used || dx || dy || j || f || t || ps) input.device = 'pad';
+    now.jump ||= j; now.fire ||= f; now.boost ||= t; now.pause ||= ps; now.mute ||= on(map.mute);
+    now.ok ||= j; now.back ||= on(map.fire?.slice(0, 1));
   }
   if (input.touch.x || input.touch.y) { x = input.touch.x; y = input.touch.y; }
   const len = Math.hypot(x, y);
@@ -97,6 +129,7 @@ export function swallow(): void {
 }
 
 export function rumble(strength: number, ms: number): void {
+  if (!save.vibrate) return;
   const pads = navigator.getGamepads ? navigator.getGamepads() : [];
   for (const p of pads) (p as any)?.vibrationActuator?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: strength, weakMagnitude: strength })?.catch?.(() => {});
   if (input.device === 'touch') navigator.vibrate?.(Math.min(ms, 120));

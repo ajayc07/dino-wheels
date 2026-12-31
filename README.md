@@ -22,6 +22,17 @@ The yellow joystick button on the start menu (chosen and sparkling until it has 
 Four lessons: drive to 3 stars, jump 3 times, shoot 3 eggs, turbo twice. A picture card shows the
 joystick, the keys or the on-screen button that is in use, with the right button glowing.
 
+## Grown-ups' settings
+On the start menu, hold the small grey gear for 3 seconds (or move to it and hold A / OK), then answer the sum.
+- **Play time:** 15, 30 (usual) or 60 minutes a day, or no limit. A small moon shows in the last minute, then a calm
+  night screen; the game rests until tomorrow. "15 more minutes today" adds time.
+- **Sound, volume, vibration, touch button size.**
+- **Set joystick buttons:** asks for one button at a time: jump, shoot, turbo, pause, sound. Wait 10 seconds to leave
+  turbo, pause or sound without a button. "Usual joystick buttons" undoes it. The stick and d-pad always steer.
+- **Reset trophies and eggs:** press twice.
+
+Settings are kept on that device only. The game also pauses by itself after 2.5 minutes without a touch.
+
 ## Run it on this computer
     npm install
     npm run dev
