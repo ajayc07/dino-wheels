@@ -30,6 +30,13 @@ On the start menu, hold the small grey gear for 3 seconds (or move to it and hol
 - **Set joystick buttons:** asks for one button at a time: jump, shoot, turbo, pause, sound. Wait 10 seconds to leave
   turbo, pause or sound without a button. "Usual joystick buttons" undoes it. The stick and d-pad always steer.
 - **Reset trophies and eggs:** press twice.
+- **Challenge:** "fits him by itself" (usual), "always easy" or "always the same".
+
+### How the game fits him
+Quick eggs and a quick boss raise a hidden level; long searches and bumps lower it, in small steps. When it is low the
+truck bends towards the next egg if he steers nearly right, a light push on the stick drives faster, the cannon helps
+sooner, the arrow is bigger and monsters and the boss are gentler. When it is high there are more and faster monsters
+and a stronger boss. Still no way to lose. The rules are in `src/adapt.ts`.
 
 Settings are kept on that device only. The game also pauses by itself after 2.5 minutes without a touch.
 

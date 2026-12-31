@@ -4,6 +4,7 @@ import { ISLAND_SCALE, makeIsland } from '../art';
 import { input, pollInput, swallow, rumble } from '../input';
 import { save, persist, addPlay, timeLeft } from '../save';
 import { sfx, engine, setTense, toggleMute } from '../audio';
+import { tune, help, startPace, played, success, knocked, steer } from '../adapt';
 
 type Img = Phaser.GameObjects.Image;
 interface Solid { x: number; y: number; r: number; img?: Img; rock?: boolean }
@@ -32,8 +33,9 @@ export class Play extends Phaser.Scene {
   hatched = 0; power = 0; megaLeft = 0; flyLeft = 0; jumpLeft = 0;
   guideMode = false; lesson = 0; lessonCount = 0; lessonIdle = 0; lessonWait = 0; guideDone = false;
   private guideTarget?: Img;
+  private goal?: { x: number; y: number };
   private still = 0; private unsaved = 0;
-  bossHp = 0; bossOn = false; won = false; paused = false;
+  bossHp = 0; bossMax = BOSS_HITS; bossOn = false; won = false; paused = false;
   private heading = 0; private kx = 0; private ky = 0; private turbo = 0; private turboCool = 0;
   private fireCool = 0; private idleFire = 0; private bumpCool = 0; private stepT = 0; private trailT = 0;
   private car!: Img; private shadow!: Img; private arrow!: Img; private flag?: Img; private extra!: Phaser.GameObjects.Container;
@@ -48,12 +50,12 @@ export class Play extends Phaser.Scene {
 
   create(data?: { guide?: boolean }): void {
     Object.assign(this, {
-      guideMode: !!data?.guide, lesson: 0, lessonCount: 0, lessonIdle: 0, lessonWait: 0, guideDone: false, guideTarget: undefined, jumpLeft: 0, still: 0, unsaved: 0,
+      guideMode: !!data?.guide, lesson: 0, lessonCount: 0, lessonIdle: 0, lessonWait: 0, guideDone: false, guideTarget: undefined, goal: undefined, jumpLeft: 0, still: 0, unsaved: 0,
       px: START.x, py: START.y, hatched: 0, power: 0, megaLeft: 0, flyLeft: 0, bossHp: 0, bossOn: false, won: false, paused: false,
       heading: -Math.PI / 2, kx: 0, ky: 0, turbo: 0, turboCool: 0, fireCool: 500, idleFire: 0, bumpCool: 0, stepT: 0, trailT: 0,
       winShown: false, solids: [], eggs: [], critters: [], shots: [], coins: [], balls: [], ramps: [], followers: [], trail: [], boss: undefined, bossAge: 0, wasWater: false
     });
-    swallow();
+    swallow(); startPace();
     this.tweens.resumeAll();
     setTense(false);
     this.n = save.wins % 3;
@@ -108,7 +110,7 @@ export class Play extends Phaser.Scene {
       this.solids.push({ x: s.x, y: s.y, r: rock ? 42 : 24, img, rock });
     }
     for (let i = 0; i < 45; i++) { const s = this.freeSpot(taken, 80, 0.9); this.addCoin(s.x, s.y, false); }
-    for (let i = 0; i < 9; i++) this.addCritter();
+    for (let i = 0; i < Math.round(tune(6, 9, 12)); i++) this.addCritter();
   }
   private scatterGuide(): void {
     // A calm, empty space around the start, with a few trees further away.
@@ -235,6 +237,7 @@ export class Play extends Phaser.Scene {
     this.still = input.x || input.y || input.fire || input.boost || input.jump ? 0 : this.still + real;
     if (this.still > 150000) { this.still = 0; return this.setPaused(true); }
     const dt = Math.min(dms, 50) / 1000, ms = dt * 1000;
+    if (!this.guideMode && this.still < 5000) played(ms);
     this.drive(dt, ms);
     this.cannon(ms);
     this.updateEggs(ms);
@@ -266,7 +269,7 @@ export class Play extends Phaser.Scene {
       this.burst(this.px, this.py + 10, 0xf4d690, 10);
       if (this.lessonId === 'jump') this.lessonStep();
     }
-    let mx = input.x, my = input.y;
+    let [mx, my] = this.guideMode ? [input.x, input.y] : steer(input.x, input.y, this.goal && this.goal.x - this.px, this.goal && this.goal.y - this.py);
     const moving = Math.hypot(mx, my) > 0.1;
     if (moving) this.heading = Phaser.Math.Angle.RotateTo(this.heading, Math.atan2(my, mx), 9 * dt);
     else if (this.turbo > 0 || flying) { mx = Math.cos(this.heading); my = Math.sin(this.heading); }
@@ -370,9 +373,9 @@ export class Play extends Phaser.Scene {
     this.fireCool -= ms; this.idleFire += ms;
     if (input.fire) this.idleFire = 0;
     if (this.fireCool > 0) return;
-    if (input.fire) this.shoot(this.target(520), 230);
+    if (input.fire) this.shoot(this.target(tune(620, 520, 520)), 230);
     // If he only drives, the cannon still helps after a while.
-    else if (!this.guideMode && this.idleFire > 3500) { const t = this.target(300); if (t) this.shoot(t, 900); }
+    else if (!this.guideMode && this.idleFire > tune(1200, 3500, 5000)) { const t = this.target(tune(420, 300, 300)); if (t) this.shoot(t, tune(600, 900, 900)); }
   }
   private shoot(t: { x: number; y: number } | undefined, cool: number): void {
     this.fireCool = cool;
@@ -417,7 +420,7 @@ export class Play extends Phaser.Scene {
     this.eggs.splice(i, 1);
     this.tweens.killTweensOf(e.img); e.img.destroy();
     this.burst(e.x, e.y - 40, Phaser.Display.Color.HexStringToColor(DINO_COLORS[e.color]).color, 34);
-    this.hatched++; save.hatched++; persist();
+    this.hatched++; save.hatched++; if (!this.guideMode) success(5000); persist();
     this.addFollower(DINO_KINDS[e.kind], Phaser.Math.Between(0, DINO_COLORS.length - 1), e.x, e.y);
     sfx.hatch(); rumble(0.6, 250);
     for (let k = 0; k < 5; k++) this.addCoin(e.x, e.y - 20, true);
@@ -453,7 +456,7 @@ export class Play extends Phaser.Scene {
       if (c.t <= 0) {
         c.t = rand(1, 2.5);
         const a = d < 420 ? Math.atan2(this.py - c.y, this.px - c.x) : rand(0, 6.28);
-        const sp = d < 420 ? 80 : 50;
+        const sp = d < 420 ? tune(45, 80, 125) : 50;
         c.vx = Math.cos(a) * sp; c.vy = Math.sin(a) * sp;
       }
       const nx = c.x + c.vx * dt, ny = c.y + c.vy * dt;
@@ -464,7 +467,8 @@ export class Play extends Phaser.Scene {
         else if (this.bumpCool <= 0) {
           this.bumpCool = 700; sfx.bump(); rumble(0.5, 150);
           const a = Math.atan2(this.py - c.y, this.px - c.x);
-          this.kx = Math.cos(a) * 620; this.ky = Math.sin(a) * 620; c.vx = -Math.cos(a) * 90; c.vy = -Math.sin(a) * 90; c.t = 1;
+          const push = tune(380, 620, 620); knocked();
+          this.kx = Math.cos(a) * push; this.ky = Math.sin(a) * push; c.vx = -Math.cos(a) * 90; c.vy = -Math.sin(a) * 90; c.t = 1;
         }
       }
     }
@@ -477,7 +481,7 @@ export class Play extends Phaser.Scene {
     for (let k = 0; k < 3; k++) this.addCoin(c.x, c.y - 20, true);
     c.img.destroy(); this.critters.splice(i, 1);
     sfx.pop(); rumble(0.3, 90);
-    this.time.delayedCall(5000, () => { if (this.scene.isActive() && !this.guideMode && this.critters.length < 9) this.addCritter(); });
+    this.time.delayedCall(5000, () => { if (this.scene.isActive() && !this.guideMode && this.critters.length < Math.round(tune(6, 9, 12))) this.addCritter(); });
   }
   private updateCoins(dt: number): void {
     const reach = this.megaLeft > 0 || this.flyLeft > 0 ? 220 : 130;
@@ -506,7 +510,7 @@ export class Play extends Phaser.Scene {
 
   // ---------- boss ----------
   private wakeBoss(): void {
-    this.bossOn = true; this.bossHp = BOSS_HITS; this.bossT = 3; this.bossAge = 0;
+    this.bossOn = true; this.bossHp = this.bossMax = Math.round(tune(26, BOSS_HITS, 60)); startPace(30000); this.bossT = 3; this.bossAge = 0;
     this.bossX = VOLCANO.x; this.bossY = VOLCANO.y + 330;
     setTense(true); sfx.roar(); rumble(1, 700);
     this.cameras.main.shake(700, 0.01);
@@ -525,16 +529,17 @@ export class Play extends Phaser.Scene {
     this.bossT -= dt;
     const d = dist(this.px, this.py, this.bossX, this.bossY - 40);
     if (this.bossT <= 0 && d < 720) {
-      this.bossT = 2.3;
+      this.bossT = tune(3.6, 2.3, 1.6);
+      const fast = tune(190, 260, 340);
       const a = Math.atan2(this.py - (this.bossY - 130), this.px - this.bossX);
-      this.balls.push({ img: this.add.image(this.bossX, this.bossY - 130, 'lavaball').setDepth(8600).setTint(THEMES[this.n].shot), vx: Math.cos(a) * 260, vy: Math.sin(a) * 260, life: 3 });
+      this.balls.push({ img: this.add.image(this.bossX, this.bossY - 130, 'lavaball').setDepth(8600).setTint(THEMES[this.n].shot), vx: Math.cos(a) * fast, vy: Math.sin(a) * fast, life: 3 });
       sfx.honk();
     }
     for (let i = this.balls.length - 1; i >= 0; i--) {
       const l = this.balls[i];
       l.life -= dt; l.img.x += l.vx * dt; l.img.y += l.vy * dt; l.img.angle += 200 * dt;
       const hit = this.flyLeft <= 0 && this.jumpLeft <= 0 && dist(l.img.x, l.img.y, this.px, this.py) < 55;
-      if (hit && this.megaLeft <= 0) { this.kx = l.vx * 2.4; this.ky = l.vy * 2.4; sfx.bump(); rumble(0.8, 250); this.cameras.main.shake(150, 0.008); }
+      if (hit && this.megaLeft <= 0) { knocked(); this.kx = l.vx * 2.4; this.ky = l.vy * 2.4; sfx.bump(); rumble(0.8, 250); this.cameras.main.shake(150, 0.008); }
       if (hit || l.life <= 0) { this.burst(l.img.x, l.img.y, 0xff8a2a, 12); l.img.destroy(); this.balls.splice(i, 1); }
     }
     if (d < 130 && this.flyLeft <= 0 && this.jumpLeft <= 0) {
@@ -551,7 +556,7 @@ export class Play extends Phaser.Scene {
     if (this.bossHp <= 0) this.win();
   }
   private win(): void {
-    this.bossOn = false; this.won = true; this.megaLeft = 0; this.flyLeft = 0;
+    this.bossOn = false; this.won = true; success(12000); this.megaLeft = 0; this.flyLeft = 0;
     this.balls.forEach((l) => l.img.destroy()); this.balls = [];
     setTense(false); engine(0); sfx.roar(); rumble(0.8, 500);
     this.arrow.setVisible(false);
@@ -578,9 +583,10 @@ export class Play extends Phaser.Scene {
     if (this.guideTarget) goal = this.guideTarget;
     else if (this.bossOn) goal = { x: this.bossX, y: this.bossY };
     else for (const e of this.eggs) { const d = dist(this.px, this.py, e.x, e.y); if (d < bd) { bd = d; goal = e; } }
+    this.goal = goal;
     if (this.won || !goal || dist(this.px, this.py, goal.x, goal.y) < (this.guideMode ? 200 : 330)) { this.arrow.setVisible(false); return; }
     const a = Math.atan2(goal.y - this.py, goal.x - this.px), r = 140 + Math.sin(this.time.now / 160) * 10;
-    this.arrow.setVisible(true).setPosition(this.px + Math.cos(a) * r, this.py + Math.sin(a) * r).setRotation(a);
+    this.arrow.setVisible(true).setPosition(this.px + Math.cos(a) * r, this.py + Math.sin(a) * r).setRotation(a).setScale(1 + 0.4 * help());
   }
   private burst(x: number, y: number, tint: number, n: number): void {
     this.fx.setParticleTint(tint);

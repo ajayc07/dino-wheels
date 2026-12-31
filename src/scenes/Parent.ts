@@ -10,7 +10,7 @@ const STEPS: { id: PadAction; name: string; must?: boolean }[] = [
   { id: 'pause', name: 'PAUSE' },
   { id: 'mute', name: 'SOUND ON / OFF' }
 ];
-const WAIT_MS = 10000, IDLE_MS = 60000;
+const ROWS = 6, WAIT_MS = 10000, IDLE_MS = 60000;
 const pads = () => (navigator.getGamepads ? [...navigator.getGamepads()] : []).filter((p): p is Gamepad => !!p);
 
 /** For grown-ups: daily play time, sound, vibration, touch button size and what each joystick button does. A sum keeps small children out. */
@@ -44,9 +44,9 @@ export class Parent extends Phaser.Scene {
     this.head.setText(head); this.note.setText(note); this.focus = 0; this.held = true; this.grid = !across;
     const cx = this.scale.width / 2;
     this.items = list.map(([s, act], i) => {
-      // The sum in one row; the menu in two columns of five.
+      // The sum in one row; the menu in two columns.
       const t = across ? this.text(cx + (i - (list.length - 1) / 2) * 150, 360, s, 38).setPadding(26, 14)
-        : this.text(cx + (i < 5 ? -230 : 230), 235 + (i % 5) * 80, s, 28).setPadding(0, 17).setFixedSize(440, 66);
+        : this.text(cx + (i < ROWS ? -230 : 230), 225 + (i % ROWS) * 69, s, 28).setPadding(0, 13).setFixedSize(440, 58);
       t.setInteractive({ useHandCursor: true });
       t.on('pointerdown', () => { this.idle = 0; act(); });
       return { t, act };
@@ -59,7 +59,7 @@ export class Parent extends Phaser.Scene {
   private menu(message = '', at = 0): void {
     swallow();
     const day = Math.max(0, Math.floor(playedToday() / 60000)), sizes = [0.8, 1, 1.2];
-    const next = <T,>(l: T[], v: T) => l[(l.indexOf(v) + 1) % l.length];
+    const next = <T,>(l: readonly T[], v: T) => l[(l.indexOf(v) + 1) % l.length];
     // Each row: its label and what a press does. The press saves, then the menu is drawn again.
     const rows: [string, () => string | void][] = [
       [`Play time: ${save.limit ? `${save.limit} min a day` : 'no limit'}`, () => { save.limit = next([15, 30, 60, 0], save.limit); }],
@@ -72,19 +72,20 @@ export class Parent extends Phaser.Scene {
       ['Usual joystick buttons', () => { save.pads = {}; return 'The usual joystick buttons are back.'; }],
       [this.sure ? 'Sure? Press again' : 'Reset trophies and eggs', () => {
         if (!this.sure) { this.sure = true; return 'This clears his trophies and eggs. Settings stay.'; }
-        Object.assign(save, { wins: 0, hatched: 0, guided: false });
+        Object.assign(save, { wins: 0, hatched: 0, guided: false, skill: 0.5 });
         this.sure = false; return 'Trophies and eggs are cleared.';
       }],
+      [`Challenge: ${{ auto: 'fits him by itself', easy: 'always easy', plain: 'always the same' }[save.challenge]}`, () => { save.challenge = next(['auto', 'easy', 'plain'] as const, save.challenge); }],
       ['Done', () => this.leave()]
     ];
     this.show('For grown-ups', message || `Played today: ${day} min. Press joystick buttons to try them below.`, rows.map(([label, act], i) => [label, () => {
       if (i !== 8) this.sure = false;
       const say = act(); persist();
-      if (i !== 6 && i !== 9) this.menu(say || '', i);
+      if (i !== 6 && i !== 10) this.menu(say || '', i);
     }]));
     this.focus = at;
     const cx = this.scale.width / 2;
-    this.chips = STEPS.map((s, i) => ({ id: s.id, t: this.text(cx + (i - 2) * 170, 660, s.name.split(' ')[0], 26).setPadding(16, 10) }));
+    this.chips = STEPS.map((s, i) => ({ id: s.id, t: this.text(cx + (i - 2) * 170, 672, s.name.split(' ')[0], 26).setPadding(16, 10) }));
   }
   private leave(): void { this.scene.start('Title'); }
   private cancel(): void { this.job ? (this.job = undefined, this.menu('Nothing was changed.')) : this.leave(); }
@@ -139,7 +140,9 @@ export class Parent extends Phaser.Scene {
     if (input.x || input.y || input.jump || input.fire) this.idle = 0;
     if (this.idle > IDLE_MS) return this.leave();
     const mx = Math.abs(input.x) > 0.5 ? Math.sign(input.x) : 0, my = Math.abs(input.y) > 0.5 ? Math.sign(input.y) : 0;
-    const move = this.grid ? my || mx * 5 : mx, to = this.focus + move;
+    const move = this.grid ? my || mx * ROWS : mx;
+    // The right column is one shorter: from the last left row go to its last one.
+    const to = this.grid && !my && mx > 0 && this.focus < ROWS ? Math.min(this.focus + ROWS, this.items.length - 1) : this.focus + move;
     if (move && !this.held && to >= 0 && to < this.items.length) { this.focus = to; sfx.coin(); }
     this.held = move !== 0;
     this.items.forEach((i, k) => i.t.setBackgroundColor(k === this.focus ? '#39b54a' : '#2b5d86'));

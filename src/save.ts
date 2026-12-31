@@ -4,9 +4,11 @@ export type PadAction = 'jump' | 'fire' | 'boost' | 'pause' | 'mute';
 export type PadMap = Partial<Record<PadAction, Bind[]>>;
 export interface Save { paint: number; wins: number; hatched: number; stickers: string[]; muted: boolean; guided: boolean; pads: Record<string, PadMap>;
   /** Grown-ups: minutes of play a day (0 = no limit), today's play so far, volume 0-2, vibration, touch button size. */
-  limit: number; day: { date: string; ms: number }; volume: number; vibrate: boolean; btn: number }
+  limit: number; day: { date: string; ms: number }; volume: number; vibrate: boolean; btn: number;
+  /** How well he plays, 0 to 1 (see adapt.ts), and whether the game follows it. */
+  skill: number; challenge: 'auto' | 'easy' | 'plain' }
 const KEY = 'dino-wheels-v1';
-const fresh: Save = { paint: 0, wins: 0, hatched: 0, stickers: [], muted: false, guided: false, pads: {}, limit: 30, day: { date: '', ms: 0 }, volume: 1, vibrate: true, btn: 1 };
+const fresh: Save = { paint: 0, wins: 0, hatched: 0, stickers: [], muted: false, guided: false, pads: {}, limit: 30, day: { date: '', ms: 0 }, volume: 1, vibrate: true, btn: 1, skill: 0.5, challenge: 'auto' };
 
 export const save: Save = (() => {
   try { return { ...fresh, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { return { ...fresh }; }

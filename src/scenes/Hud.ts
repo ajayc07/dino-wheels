@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { Play, LESSONS } from './Play';
 import { buildCoach } from '../coach';
-import { EGGS_FOR_BOSS, BOSS_HITS, POWER_FULL, MEGA_MS } from '../config';
+import { EGGS_FOR_BOSS, POWER_FULL, MEGA_MS } from '../config';
 import { input, swallow } from '../input';
 import { toggleMute, sfx } from '../audio';
 import { save, timeLeft } from '../save';
@@ -171,7 +171,7 @@ export class Hud extends Phaser.Scene {
       if (f > 0.02) { g.fillStyle(color); g.fillRoundedRect(x, y, Math.max(26, bw * f), 26, 13); }
     };
     if (!p.guideMode) bar(30, 90, 260, p.megaLeft > 0 ? p.megaLeft / MEGA_MS : p.power / POWER_FULL, p.megaLeft > 0 ? 0xff5a2a : 0xffcc2e);
-    if (p.bossOn) bar(w / 2 - 190, 34, 380, p.bossHp / BOSS_HITS, 0xff4d6d);
+    if (p.bossOn) bar(w / 2 - 190, 34, 380, p.bossHp / p.bossMax, 0xff4d6d);
 
     // Touch controls: drag anywhere on the left to steer.
     const touch = input.device === 'touch' && !p.paused && !p.won && !p.guideDone;
