@@ -13,8 +13,10 @@ export const input = {
   /** Menus: OK (A, Enter, Space) and Back (B, Backspace). These, pause, mute and fireMenu ignore a
    *  turbo (auto-repeating) button, so holding Turbo can never race through screens. */
   okPressed: false, backPressed: false, fireMenu: false,
+  /** A fresh press of any key or button, a stick push or a tap: ends the pause the game made by itself. */
+  anyPressed: false,
   /** Set by the touch overlay. */
-  touch: { x: 0, y: 0, fire: false, boost: false, jump: false, pause: false },
+  touch: { x: 0, y: 0, fire: false, boost: false, jump: false, pause: false, tap: false },
   /** The device he used last, so pictures and hints match what is in his hands. */
   device: (typeof window !== 'undefined' && 'ontouchstart' in window ? 'touch' : 'keys') as Device
 };
@@ -32,10 +34,10 @@ window.addEventListener('keydown', (e) => {
 window.addEventListener('keyup', (e) => keys.delete(keyName(e)));
 window.addEventListener('blur', () => keys.clear());
 
-type Btns = { fire: boolean; boost: boolean; jump: boolean; pause: boolean; mute: boolean; ok: boolean; back: boolean };
-let prev: Btns = { fire: false, boost: false, jump: false, pause: false, mute: false, ok: false, back: false };
+type Btns = { fire: boolean; boost: boolean; jump: boolean; pause: boolean; mute: boolean; ok: boolean; back: boolean; any: boolean };
+let prev: Btns = { fire: false, boost: false, jump: false, pause: false, mute: false, ok: false, back: false, any: false };
 /** How long each menu button has been up. Turbo releases last well under REST_MS. Long frames count as 50 ms. */
-const REST_MS = 250, rest = { fire: 0, pause: 0, mute: 0, ok: 0, back: 0 };
+const REST_MS = 250, rest = { fire: 0, pause: 0, mute: 0, ok: 0, back: 0, any: 0 };
 let lastPoll = 0;
 const down = (...k: string[]) => k.some((c) => keys.has(c) || tapped.has(c));
 
@@ -81,7 +83,8 @@ export function pollInput(): void {
     pause: down('Escape', 'KeyP') || input.touch.pause,
     mute: down('KeyM'),
     ok: down('Space', 'Enter', 'NumpadEnter'),
-    back: down('Backspace')
+    back: down('Backspace'),
+    any: keys.size > 0 || tapped.size > 0
   };
 
   const pads = navigator.getGamepads ? navigator.getGamepads() : [];
@@ -101,11 +104,14 @@ export function pollInput(): void {
     if (used || dx || dy || j || f || t || ps) input.device = 'pad';
     now.jump ||= j; now.fire ||= f; now.boost ||= t; now.pause ||= ps; now.mute ||= on(map.mute);
     now.ok ||= j; now.back ||= on(map.fire?.slice(0, 1));
+    // Also buttons that do nothing in the game.
+    now.any ||= used || !!(dx || dy) || j || f || t || ps || on(map.mute) || p.buttons.some((k) => k.pressed);
   }
   if (input.touch.x || input.touch.y) { x = input.touch.x; y = input.touch.y; analog = true; }
   const len = Math.hypot(x, y);
   if (len > 1) { x /= len; y /= len; }
   input.x = x; input.y = y; input.analog = analog;
+  now.any ||= !!(x || y) || now.jump || now.fire || now.boost || now.pause || now.mute;
   input.fire = now.fire; input.boost = now.boost; input.jump = now.jump;
   input.firePressed = now.fire && !prev.fire;
   input.boostPressed = now.boost && !prev.boost;
@@ -119,15 +125,17 @@ export function pollInput(): void {
   };
   input.pausePressed = rested('pause'); input.mutePressed = rested('mute');
   input.okPressed = rested('ok'); input.backPressed = rested('back'); input.fireMenu = rested('fire');
+  // A tap is always a fresh press.
+  input.anyPressed = rested('any') || input.touch.tap;
   prev = now;
-  input.touch.pause = false;
+  input.touch.pause = input.touch.tap = false;
   tapped.clear();
 }
 
 /** Treat buttons already held as used, so one press never acts in two screens. */
 export function swallow(): void {
-  prev = { fire: true, boost: true, jump: true, pause: true, mute: true, ok: true, back: true };
-  Object.assign(rest, { fire: 0, pause: 0, mute: 0, ok: 0, back: 0 });
+  prev = { fire: true, boost: true, jump: true, pause: true, mute: true, ok: true, back: true, any: true };
+  Object.assign(rest, { fire: 0, pause: 0, mute: 0, ok: 0, back: 0, any: 0 });
 }
 
 export function rumble(strength: number, ms: number): void {

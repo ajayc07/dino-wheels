@@ -13,6 +13,7 @@ export class Hud extends Phaser.Scene {
   private bars!: Phaser.GameObjects.Graphics;
   private pad!: Phaser.GameObjects.Graphics;
   private pauseLayer!: Phaser.GameObjects.Container;
+  private resume!: Phaser.GameObjects.Container; private home!: Phaser.GameObjects.Container;
   private stick?: { id: number; x: number; y: number };
   private buttons: { x: number; y: number; r: number; key: 'fire' | 'boost' | 'jump'; img: Phaser.GameObjects.Container }[] = [];
   private winReady = false;
@@ -28,7 +29,7 @@ export class Hud extends Phaser.Scene {
     this.play = this.scene.get('Play') as Play;
     const w = this.scale.width, h = this.scale.height;
     this.eggIcons = []; this.buttons = []; this.stick = undefined; this.winReady = false; this.coach = undefined; this.coachKey = ''; this.nudgeAt = 6000;
-    Object.assign(input.touch, { x: 0, y: 0, fire: false, boost: false, jump: false });
+    Object.assign(input.touch, { x: 0, y: 0, fire: false, boost: false, jump: false, tap: false });
     if (!this.play.guideMode) for (let i = 0; i < EGGS_FOR_BOSS; i++) this.eggIcons.push(this.add.image(40 + i * 44, 46, 'egg0-0').setScale(0.55));
     this.bars = this.add.graphics();
     this.pad = this.add.graphics();
@@ -63,6 +64,7 @@ export class Hud extends Phaser.Scene {
 
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
       if (p.wasTouch) input.device = 'touch';
+      if (this.play.idlePaused) { input.touch.tap = true; return; }
       const b = this.buttons.find((k) => Phaser.Math.Distance.Between(p.x, p.y, k.x, k.y) < k.r);
       // A very quick tap can start and end between two frames: remember it.
       if (b && input.device === 'touch') { this.tapped.add(b.key); return; }
@@ -72,10 +74,11 @@ export class Hud extends Phaser.Scene {
     this.input.on('pointerup', up);
     this.input.on('pointerupoutside', up);
 
+    this.resume = this.bigButton(w / 2 - 130, h / 2, 0x39b54a, 'play', () => this.play.setPaused(false));
+    this.home = this.bigButton(w / 2 + 130, h / 2, 0xe8432e, 'home', () => this.play.scene.start('Title'));
     this.pauseLayer = this.add.container(0, 0, [
       this.add.rectangle(w / 2, h / 2, w, h, 0x0d2b4a, 0.7),
-      this.bigButton(w / 2 - 130, h / 2, 0x39b54a, 'play', () => this.play.setPaused(false)),
-      this.bigButton(w / 2 + 130, h / 2, 0xe8432e, 'home', () => this.play.scene.start('Title'))
+      this.resume, this.home
     ]).setVisible(false);
     if (this.play.won && !this.play.bossOn && this.play.hatched >= EGGS_FOR_BOSS && this.play.winShown) this.showWin();
     else this.play.events.once('won', this.showWin, this);
@@ -159,6 +162,8 @@ export class Hud extends Phaser.Scene {
   update(): void {
     const p = this.play, w = this.scale.width, h = this.scale.height;
     this.pauseLayer.setVisible(p.paused);
+    this.home.setVisible(!p.idlePaused);
+    this.resume.x = w / 2 - (p.idlePaused ? 0 : 130);
     this.moon.setVisible(timeLeft() < 60000).setScale(1 + Math.sin(this.time.now / 300) * 0.08);
     if (this.mutedShown !== save.muted) { this.mutedShown = save.muted; this.drawSound(); }
     if (this.winReady && (input.okPressed || input.fireMenu)) return this.again();

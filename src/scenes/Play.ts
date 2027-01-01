@@ -37,6 +37,8 @@ export class Play extends Phaser.Scene {
   private still = 0; private unsaved = 0;
   private fightMs = 0; private fightPlayed = 0;
   bossHp = 0; bossMax = BOSS_HITS; bossOn = false; won = false; paused = false;
+  /** The game paused itself because nobody was playing: anything resumes, and there is no way to the menu. */
+  idlePaused = false;
   private heading = 0; private kx = 0; private ky = 0; private turbo = 0; private turboCool = 0;
   private fireCool = 0; private idleFire = 0; private bumpCool = 0; private stepT = 0; private trailT = 0;
   private car!: Img; private shadow!: Img; private arrow!: Img; private flag?: Img; private extra!: Phaser.GameObjects.Container;
@@ -52,7 +54,7 @@ export class Play extends Phaser.Scene {
   create(data?: { guide?: boolean }): void {
     Object.assign(this, {
       guideMode: !!data?.guide, lesson: 0, lessonCount: 0, lessonIdle: 0, lessonWait: 0, guideDone: false, guideTarget: undefined, goal: undefined, jumpLeft: 0, still: 0, unsaved: 0,
-      px: START.x, py: START.y, hatched: 0, power: 0, megaLeft: 0, flyLeft: 0, bossHp: 0, bossOn: false, won: false, paused: false,
+      px: START.x, py: START.y, hatched: 0, power: 0, megaLeft: 0, flyLeft: 0, bossHp: 0, bossOn: false, won: false, paused: false, idlePaused: false,
       heading: -Math.PI / 2, kx: 0, ky: 0, turbo: 0, turboCool: 0, fireCool: 500, idleFire: 0, bumpCool: 0, stepT: 0, trailT: 0,
       winShown: false, solids: [], eggs: [], critters: [], shots: [], coins: [], balls: [], ramps: [], followers: [], trail: [], boss: undefined, bossAge: 0, wasWater: false
     });
@@ -78,7 +80,7 @@ export class Play extends Phaser.Scene {
     if (theme.weather) this.add.particles(0, -40, 'spark', { x: { min: 0, max: this.scale.width }, y: 0, lifespan: 6000, speedY: { min: 70, max: 150 }, speedX: { min: -50, max: 30 }, scale: { min: 0.35, max: 0.8 }, alpha: 0.85, frequency: 90, advance: 6000, tint: theme.weather }).setScrollFactor(0).setDepth(9850);
     if (this.guideMode) this.startLesson();
     this.scene.launch('Hud');
-    const hidden = () => { if (document.hidden && !this.won) this.setPaused(true); };
+    const hidden = () => { if (document.hidden && !this.won && !this.paused) this.setPaused(true); };
     document.addEventListener('visibilitychange', hidden);
     this.events.once('shutdown', () => { document.removeEventListener('visibilitychange', hidden); this.scene.stop('Hud'); engine(0); persist(); });
   }
@@ -228,7 +230,8 @@ export class Play extends Phaser.Scene {
     if (input.mutePressed) toggleMute();
     if (this.won) return;
     if (this.paused) {
-      if (input.okPressed || input.pausePressed) this.setPaused(false);
+      if (this.idlePaused) { if (input.anyPressed) this.setPaused(false); }
+      else if (input.okPressed || input.pausePressed) this.setPaused(false);
       else if (input.backPressed) this.scene.start('Title');
       return;
     }
@@ -240,7 +243,7 @@ export class Play extends Phaser.Scene {
     if (timeLeft() <= 0) { this.scene.start('Rest'); return; }
     // Nobody playing for a while: pause.
     this.still = input.x || input.y || input.fire || input.boost || input.jump ? 0 : this.still + real;
-    if (this.still > 120000) { this.still = 0; return this.setPaused(true); }
+    if (this.still > 120000) { this.still = 0; swallow(); return this.setPaused(true, true); }
     const dt = Math.min(dms, 50) / 1000, ms = dt * 1000;
     // Timing starts after the first hatch: the egg at the start is too easy to tell anything.
     if (!this.guideMode && this.hatched > 0 && this.playing) played(ms);
@@ -257,8 +260,8 @@ export class Play extends Phaser.Scene {
     this.updateArrow();
   }
 
-  setPaused(on: boolean): void {
-    this.paused = on;
+  setPaused(on: boolean, idle = false): void {
+    this.paused = on; this.idlePaused = on && idle;
     on ? this.tweens.pauseAll() : this.tweens.resumeAll();
     if (on) engine(0);
   }
