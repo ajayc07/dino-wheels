@@ -240,7 +240,7 @@ export class Play extends Phaser.Scene {
     if (timeLeft() <= 0) { this.scene.start('Rest'); return; }
     // Nobody playing for a while: pause.
     this.still = input.x || input.y || input.fire || input.boost || input.jump ? 0 : this.still + real;
-    if (this.still > 150000) { this.still = 0; return this.setPaused(true); }
+    if (this.still > 120000) { this.still = 0; return this.setPaused(true); }
     const dt = Math.min(dms, 50) / 1000, ms = dt * 1000;
     // Timing starts after the first hatch: the egg at the start is too easy to tell anything.
     if (!this.guideMode && this.hatched > 0 && this.playing) played(ms);

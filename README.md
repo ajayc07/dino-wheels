@@ -38,7 +38,8 @@ truck bends towards the next egg if he steers nearly right with the stick or a f
 sooner, the arrow is bigger and monsters and the boss are gentler. When it is high there are more and faster monsters
 and a stronger boss. Still no way to lose. The rules are in `src/adapt.ts`.
 
-Settings are kept on that device only. The game also pauses by itself after 2.5 minutes without a touch.
+Settings are kept on that device only. The game also pauses by itself after 2 minutes with no input. The screen is
+kept on only while a level is being played; on the menus, the pause screen and the win screen it sleeps as usual.
 
 ## Run it on this computer
     npm install

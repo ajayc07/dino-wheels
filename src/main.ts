@@ -7,6 +7,7 @@ import { Parent } from './scenes/Parent';
 import { Rest } from './scenes/Rest';
 import { VIEW_H } from './config';
 import { unlockAudio } from './audio';
+import { keepAwake } from './screen';
 
 const viewW = () => Math.round(VIEW_H * Math.min(2.3, Math.max(1.33, window.innerWidth / Math.max(1, window.innerHeight))));
 
@@ -20,6 +21,12 @@ const game = new Phaser.Game({
   input: { activePointers: 4 },
   render: { antialias: true, powerPreference: 'high-performance' },
   scene: [Boot, Title, Play, Hud, Parent, Rest]
+});
+
+// The screen stays on only while a level is being played. The idle pause, menus and the win screen let it sleep.
+game.events.on('poststep', () => {
+  const p = game.scene.getScene('Play') as Play;
+  keepAwake(game.scene.isActive('Play') && !p.paused && !p.won && !p.guideDone);
 });
 
 // Rotating, entering full screen or the Android bars hiding changes the width: lay out the menus again.
