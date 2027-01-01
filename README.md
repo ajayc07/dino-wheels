@@ -34,7 +34,7 @@ On the start menu, hold the small grey gear for 3 seconds (or move to it and hol
 
 ### How the game fits him
 Quick eggs and a quick boss raise a hidden level; long searches and bumps lower it, in small steps. When it is low the
-truck bends towards the next egg if he steers nearly right, a light push on the stick drives faster, the cannon helps
+truck bends towards the next egg if he steers nearly right with the stick or a finger, a light push drives faster, the cannon helps
 sooner, the arrow is bigger and monsters and the boss are gentler. When it is high there are more and faster monsters
 and a stronger boss. Still no way to lose. The rules are in `src/adapt.ts`.
 

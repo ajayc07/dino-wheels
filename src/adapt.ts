@@ -31,7 +31,7 @@ export function success(quick: number): void {
 }
 export const knocked = () => learn(-0.02);
 
-/** Help with the joystick: a light push drives faster, and steering that is nearly right bends to the goal. */
+/** Help with a stick or a finger: a light push drives faster, and steering that is nearly right bends to the goal. */
 export function steer(x: number, y: number, gx?: number, gy?: number): [number, number] {
   const h = help(), m = Math.hypot(x, y);
   if (h <= 0 || m < 0.1) return [x, y];
@@ -39,7 +39,8 @@ export function steer(x: number, y: number, gx?: number, gy?: number): [number, 
   let a = Math.atan2(y, x);
   if (gx !== undefined && gy !== undefined && Math.hypot(gx, gy) > 90) {
     const d = Math.atan2(gy, gx) - a, off = Math.atan2(Math.sin(d), Math.cos(d));
-    if (Math.abs(off) < 0.8) a += off * 0.6 * h;
+    // Full help when nearly right, fading to none at 0.8 rad, so the truck never swings at the edge.
+    a += off * 0.6 * h * Math.min(1, Math.max(0, (0.8 - Math.abs(off)) / 0.4));
   }
   return [Math.cos(a) * m2, Math.sin(a) * m2];
 }

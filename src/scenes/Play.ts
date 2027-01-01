@@ -8,7 +8,7 @@ import { tune, help, startPace, played, success, knocked, steer } from '../adapt
 
 type Img = Phaser.GameObjects.Image;
 interface Solid { x: number; y: number; r: number; img?: Img; rock?: boolean }
-interface Egg { img: Img; x: number; y: number; hp: number; kind: number; color: number; cool: number }
+interface Egg { img: Img; x: number; y: number; hp: number; kind: number; color: number; cool: number; first?: boolean }
 interface Critter { img: Img; x: number; y: number; hp: number; vx: number; vy: number; t: number }
 interface Shot { img: Img; vx: number; vy: number; life: number }
 interface Coin { img: Img; x: number; y: number; vx: number; vy: number; age: number }
@@ -35,6 +35,7 @@ export class Play extends Phaser.Scene {
   private guideTarget?: Img;
   private goal?: { x: number; y: number };
   private still = 0; private unsaved = 0;
+  private fightMs = 0; private fightPlayed = 0;
   bossHp = 0; bossMax = BOSS_HITS; bossOn = false; won = false; paused = false;
   private heading = 0; private kx = 0; private ky = 0; private turbo = 0; private turboCool = 0;
   private fireCool = 0; private idleFire = 0; private bumpCool = 0; private stepT = 0; private trailT = 0;
@@ -82,6 +83,9 @@ export class Play extends Phaser.Scene {
     this.events.once('shutdown', () => { document.removeEventListener('visibilitychange', hidden); this.scene.stop('Hud'); engine(0); persist(); });
   }
 
+  /** Somebody is at the controls: input in the last few seconds. Only then does play say anything about him. */
+  private get playing(): boolean { return this.still < 5000; }
+
   // ---------- setup ----------
   private freeSpot(taken: { x: number; y: number }[], gap: number, maxDist = 0.82): { x: number; y: number } {
     for (let i = 0; i < 400; i++) {
@@ -95,6 +99,7 @@ export class Play extends Phaser.Scene {
     const taken: { x: number; y: number }[] = [];
     // First egg is right in front of him: success within seconds.
     this.addEgg(START.x + 330, START.y - 20, 0);
+    this.eggs[0].first = true;
     taken.push(this.eggs[0]);
     for (let i = 1; i < EGGS_TOTAL; i++) { const s = this.freeSpot(taken, 430); taken.push(s); this.addEgg(s.x, s.y, i); }
     for (let i = 0; i < 3; i++) {
@@ -237,7 +242,9 @@ export class Play extends Phaser.Scene {
     this.still = input.x || input.y || input.fire || input.boost || input.jump ? 0 : this.still + real;
     if (this.still > 150000) { this.still = 0; return this.setPaused(true); }
     const dt = Math.min(dms, 50) / 1000, ms = dt * 1000;
-    if (!this.guideMode && this.still < 5000) played(ms);
+    // Timing starts after the first hatch: the egg at the start is too easy to tell anything.
+    if (!this.guideMode && this.hatched > 0 && this.playing) played(ms);
+    if (this.bossOn) { this.fightMs += ms; if (this.playing) this.fightPlayed += ms; }
     this.drive(dt, ms);
     this.cannon(ms);
     this.updateEggs(ms);
@@ -269,7 +276,7 @@ export class Play extends Phaser.Scene {
       this.burst(this.px, this.py + 10, 0xf4d690, 10);
       if (this.lessonId === 'jump') this.lessonStep();
     }
-    let [mx, my] = this.guideMode ? [input.x, input.y] : steer(input.x, input.y, this.goal && this.goal.x - this.px, this.goal && this.goal.y - this.py);
+    let [mx, my] = this.guideMode || !input.analog ? [input.x, input.y] : steer(input.x, input.y, this.goal && this.goal.x - this.px, this.goal && this.goal.y - this.py);
     const moving = Math.hypot(mx, my) > 0.1;
     if (moving) this.heading = Phaser.Math.Angle.RotateTo(this.heading, Math.atan2(my, mx), 9 * dt);
     else if (this.turbo > 0 || flying) { mx = Math.cos(this.heading); my = Math.sin(this.heading); }
@@ -420,7 +427,10 @@ export class Play extends Phaser.Scene {
     this.eggs.splice(i, 1);
     this.tweens.killTweensOf(e.img); e.img.destroy();
     this.burst(e.x, e.y - 40, Phaser.Display.Color.HexStringToColor(DINO_COLORS[e.color]).color, 34);
-    this.hatched++; save.hatched++; if (!this.guideMode) success(5000); persist();
+    this.hatched++; save.hatched++;
+    // Not judged: the first egg, and one the cannon opens while he is away.
+    if (!this.guideMode && this.hatched > 1 && !e.first && this.playing) success(5000); else startPace();
+    persist();
     this.addFollower(DINO_KINDS[e.kind], Phaser.Math.Between(0, DINO_COLORS.length - 1), e.x, e.y);
     sfx.hatch(); rumble(0.6, 250);
     for (let k = 0; k < 5; k++) this.addCoin(e.x, e.y - 20, true);
@@ -467,7 +477,7 @@ export class Play extends Phaser.Scene {
         else if (this.bumpCool <= 0) {
           this.bumpCool = 700; sfx.bump(); rumble(0.5, 150);
           const a = Math.atan2(this.py - c.y, this.px - c.x);
-          const push = tune(380, 620, 620); knocked();
+          const push = tune(380, 620, 620); if (this.playing) knocked();
           this.kx = Math.cos(a) * push; this.ky = Math.sin(a) * push; c.vx = -Math.cos(a) * 90; c.vy = -Math.sin(a) * 90; c.t = 1;
         }
       }
@@ -510,7 +520,7 @@ export class Play extends Phaser.Scene {
 
   // ---------- boss ----------
   private wakeBoss(): void {
-    this.bossOn = true; this.bossHp = this.bossMax = Math.round(tune(26, BOSS_HITS, 60)); startPace(30000); this.bossT = 3; this.bossAge = 0;
+    this.bossOn = true; this.bossHp = this.bossMax = Math.round(tune(26, BOSS_HITS, 60)); startPace(30000); this.fightMs = this.fightPlayed = 0; this.bossT = 3; this.bossAge = 0;
     this.bossX = VOLCANO.x; this.bossY = VOLCANO.y + 330;
     setTense(true); sfx.roar(); rumble(1, 700);
     this.cameras.main.shake(700, 0.01);
@@ -539,7 +549,7 @@ export class Play extends Phaser.Scene {
       const l = this.balls[i];
       l.life -= dt; l.img.x += l.vx * dt; l.img.y += l.vy * dt; l.img.angle += 200 * dt;
       const hit = this.flyLeft <= 0 && this.jumpLeft <= 0 && dist(l.img.x, l.img.y, this.px, this.py) < 55;
-      if (hit && this.megaLeft <= 0) { knocked(); this.kx = l.vx * 2.4; this.ky = l.vy * 2.4; sfx.bump(); rumble(0.8, 250); this.cameras.main.shake(150, 0.008); }
+      if (hit && this.megaLeft <= 0) { if (this.playing) knocked(); this.kx = l.vx * 2.4; this.ky = l.vy * 2.4; sfx.bump(); rumble(0.8, 250); this.cameras.main.shake(150, 0.008); }
       if (hit || l.life <= 0) { this.burst(l.img.x, l.img.y, 0xff8a2a, 12); l.img.destroy(); this.balls.splice(i, 1); }
     }
     if (d < 130 && this.flyLeft <= 0 && this.jumpLeft <= 0) {
@@ -556,7 +566,9 @@ export class Play extends Phaser.Scene {
     if (this.bossHp <= 0) this.win();
   }
   private win(): void {
-    this.bossOn = false; this.won = true; success(12000); this.megaLeft = 0; this.flyLeft = 0;
+    this.bossOn = false; this.won = true; this.megaLeft = 0; this.flyLeft = 0;
+    // Quick only if he played most of the fight. A stronger boss gets more time.
+    if (this.playing && this.fightPlayed > this.fightMs / 2) success(12000 * Math.max(1, this.bossMax / BOSS_HITS));
     this.balls.forEach((l) => l.img.destroy()); this.balls = [];
     setTense(false); engine(0); sfx.roar(); rumble(0.8, 500);
     this.arrow.setVisible(false);

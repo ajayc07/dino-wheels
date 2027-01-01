@@ -5,6 +5,8 @@ export type Device = 'pad' | 'keys' | 'touch';
 
 export const input = {
   x: 0, y: 0,
+  /** The direction comes from a stick or a finger, not from keys or a d-pad. */
+  analog: false,
   fire: false, boost: false, jump: false,
   firePressed: false, boostPressed: false, jumpPressed: false,
   pausePressed: false, mutePressed: false,
@@ -67,7 +69,7 @@ function hat(p: Gamepad): [number, number] {
 }
 
 export function pollInput(): void {
-  let x = 0, y = 0;
+  let x = 0, y = 0, analog = false;
   if (down('ArrowLeft', 'KeyA')) x -= 1;
   if (down('ArrowRight', 'KeyD')) x += 1;
   if (down('ArrowUp', 'KeyW')) y -= 1;
@@ -88,7 +90,7 @@ export function pollInput(): void {
     const b = (i: number) => !!p.buttons[i]?.pressed;
     const ax = p.axes[0] ?? 0, ay = p.axes[1] ?? 0;
     let used = false;
-    if (Math.hypot(ax, ay) > 0.25) { x += ax; y += ay; used = true; }
+    if (Math.hypot(ax, ay) > 0.25) { x += ax; y += ay; used = analog = true; }
     const map = padMap(p), on = (l?: Bind[]) => !!l?.some((k) => bindDown(p, k));
     // Buttons 12 to 15 are the d-pad, unless this joystick uses the number for something else.
     const taken = (i: number) => Object.values(map).some((l) => l?.some((k) => 'b' in k && k.b === i));
@@ -100,10 +102,10 @@ export function pollInput(): void {
     now.jump ||= j; now.fire ||= f; now.boost ||= t; now.pause ||= ps; now.mute ||= on(map.mute);
     now.ok ||= j; now.back ||= on(map.fire?.slice(0, 1));
   }
-  if (input.touch.x || input.touch.y) { x = input.touch.x; y = input.touch.y; }
+  if (input.touch.x || input.touch.y) { x = input.touch.x; y = input.touch.y; analog = true; }
   const len = Math.hypot(x, y);
   if (len > 1) { x /= len; y /= len; }
-  input.x = x; input.y = y;
+  input.x = x; input.y = y; input.analog = analog;
   input.fire = now.fire; input.boost = now.boost; input.jump = now.jump;
   input.firePressed = now.fire && !prev.fire;
   input.boostPressed = now.boost && !prev.boost;
