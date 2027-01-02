@@ -1,4 +1,4 @@
 node_modules/
 dist/
 android/
-.claude/
+.claude/settings.local.json

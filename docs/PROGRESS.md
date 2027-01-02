@@ -6,7 +6,7 @@ Public repo: no names, ages or other personal details in any file or commit.
 ## Links
 - Web page: https://ajayc07.github.io/dino-wheels/
 - Android app: https://github.com/ajayc07/dino-wheels/releases/tag/latest (`dino-wheels.apk`)
-- Every push to `main` rebuilds both (`.github/workflows/web.yml`, `android.yml`).
+- A push to `main` rebuilds both, unless it changes only `docs/`, `README.md` or `CLAUDE.md` (`.github/workflows/web.yml`, `android.yml`).
 
 ## Built (see README for details)
 | Commit | What |
