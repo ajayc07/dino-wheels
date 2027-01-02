@@ -6,6 +6,9 @@ import { input, swallow } from '../input';
 import { toggleMute, sfx } from '../audio';
 import { save, timeLeft } from '../save';
 
+/** Outline and backing of the touch controls, so white parts also show on snow and sand. */
+const DARK = 0x1d2430;
+
 /** Counters, power bar, touch controls, pause and the win screen. */
 export class Hud extends Phaser.Scene {
   private play!: Play;
@@ -36,7 +39,7 @@ export class Hud extends Phaser.Scene {
     const round = (x: number, y: number, label: 'pause' | 'sound', tap: () => void) => {
       const g = this.add.graphics({ x, y });
       const draw = () => {
-        g.clear(); g.fillStyle(0x1d2430, 0.55); g.fillCircle(0, 0, 30); g.fillStyle(0xffffff);
+        g.clear(); g.fillStyle(DARK, 0.7); g.fillCircle(0, 0, 30); g.lineStyle(3, 0xffffff); g.strokeCircle(0, 0, 30); g.lineStyle(4, DARK); g.strokeCircle(0, 0, 33); g.fillStyle(0xffffff);
         if (label === 'pause') { g.fillRect(-10, -12, 7, 24); g.fillRect(4, -12, 7, 24); }
         else { g.fillTriangle(-4, 0, 10, -14, 10, 14); g.fillRect(-14, -6, 9, 12); if (save.muted) { g.lineStyle(6, 0xff5a4a); g.lineBetween(-16, 16, 16, -16); } }
       };
@@ -48,7 +51,10 @@ export class Hud extends Phaser.Scene {
     round(w - 124, 46, 'sound', () => { toggleMute(); });
 
     const button = (x: number, y: number, r: number, key: 'fire' | 'boost' | 'jump', color: number, icon: string) => {
-      const c = this.add.container(x, y, [this.add.circle(0, 0, r, color, 0.8).setStrokeStyle(6, 0xffffff), this.add.image(0, 0, icon).setScale(icon === 'bubble' ? r / 34 : r / 60)]);
+      const c = this.add.container(x, y, [
+        this.add.circle(0, 0, r, DARK, 0.5), this.add.circle(0, 0, r, color, 0.8).setStrokeStyle(6, 0xffffff), this.add.circle(0, 0, r + 5).setStrokeStyle(5, DARK),
+        this.add.image(0, 0, icon).setScale(icon === 'bubble' ? r / 34 : r / 60)
+      ]);
       this.buttons.push({ x, y, r: r + 20, key, img: c });
     };
     // Right thumb: big green Jump, blue Shoot beside it, orange Turbo above.
@@ -154,7 +160,11 @@ export class Hud extends Phaser.Scene {
       const t = (this.time.now % 1000) / 1000;
       const spot = p.lessonId === 'move' ? { x: this.stick?.x ?? 150, y: this.stick?.y ?? h - 150, r: 90 }
         : this.buttons.find((b) => b.key === (p.lessonId === 'jump' ? 'jump' : p.lessonId === 'shoot' ? 'fire' : 'boost'));
-      if (spot) { this.ripple.lineStyle(8 * (1 - t), 0xfff36b, 1 - t); this.ripple.strokeCircle(spot.x, spot.y, (spot.r - 10) + t * 60); }
+      if (spot) {
+        const r = (spot.r - 10) + t * 60;
+        this.ripple.lineStyle(8 * (1 - t) + 6, DARK, 1 - t); this.ripple.strokeCircle(spot.x, spot.y, r);
+        this.ripple.lineStyle(8 * (1 - t), 0xfff36b, 1 - t); this.ripple.strokeCircle(spot.x, spot.y, r);
+      }
     }
   }
   private again(): void { this.play.scene.start('Play'); }
@@ -195,8 +205,14 @@ export class Hud extends Phaser.Scene {
     Object.assign(input.touch, { x: tx, y: ty, fire, boost, jump });
     if (touch) {
       const sx = this.stick?.x ?? 150, sy = this.stick?.y ?? h - 150;
+      this.pad.fillStyle(DARK, 0.35); this.pad.fillCircle(sx, sy, 90);
       this.pad.fillStyle(0xffffff, 0.22); this.pad.fillCircle(sx, sy, 90);
-      this.pad.fillStyle(0xffffff, 0.75); this.pad.fillCircle(sx + tx * 60, sy + ty * 60, 40);
+      this.pad.lineStyle(4, 0xffffff, 0.9); this.pad.strokeCircle(sx, sy, 88);
+      this.pad.lineStyle(6, DARK, 0.85); this.pad.strokeCircle(sx, sy, 93);
+      const kx = sx + tx * 60, ky = sy + ty * 60;
+      this.pad.fillStyle(DARK, 0.5); this.pad.fillCircle(kx, ky, 40);
+      this.pad.fillStyle(0xffffff, 0.8); this.pad.fillCircle(kx, ky, 40);
+      this.pad.lineStyle(6, DARK); this.pad.strokeCircle(kx, ky, 42);
     }
   }
 }

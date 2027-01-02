@@ -11,6 +11,7 @@ Public repo: no names, ages or other personal details in any file or commit.
 ## Built (see README for details)
 | Commit | What |
 |---|---|
+| this change | Touch stick, buttons, pause/sound and Learn ripples have dark outlines and backing, so they show on snow and sand |
 | 279dad9 | Idle pause (after 2 min without input) resumes on any input; manual pause keeps A resume / B home |
 | 986b8db | Screen kept awake only while a level is played (`navigator.wakeLock`, `src/screen.ts`); sleeps on menus |
 | 7ae0201 | Adaptive level only judged during real play; scaled boss time; steering help fades, stick/touch only |
@@ -22,6 +23,7 @@ Public repo: no names, ages or other personal details in any file or commit.
 
 ## Tested
 - Browser (automated): TV 1920x1080 with remote keys (also at 4x slower CPU, 58 fps), tablet and phone touch, simulated joystick, offline web page.
+- Touch layout at phone size on all three islands (headless Chrome screenshots), playing and Learn mode.
 - Real phone (Android 12, POCO X3): 60 fps, Learn mode, all islands, win screen, pause/resume, B does not close the app, screen sleep.
 
 ## Not yet tested (needs a real device)
@@ -30,6 +32,11 @@ Public repo: no names, ages or other personal details in any file or commit.
 - Android TV: install, banner on the home screen, Back button, speed, screen-sleep behaviour.
 - Tablet install from Releases; touch layout on the real screen.
 - How he actually plays: what he enjoys, where he gets stuck, how long he stays.
+
+## Proposed, waiting for the parent's OK (do not build yet)
+- Touch stick base follows the finger once it goes past the rim, so turning back is short.
+- Easy end: trees and rocks block less (smaller solid radius as `help()` rises).
+- Easy end: softer knocks (monster push, fireball speed and how often the boss throws).
 
 ## Pending / next
 1. Parent: the device tests above; report what he did.
