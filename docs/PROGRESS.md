@@ -11,7 +11,7 @@ Public repo: no names, ages or other personal details in any file or commit.
 ## Built (see README for details)
 | Commit | What |
 |---|---|
-| this change | Calmer stick (centre follows the thumb; light push slower at the easy end), slimmer trees and rocks and softer knocks at the easy end, steering help never bends into something solid, sound needs a 1 s hold on Select / M, outlined lesson dots |
+| b033ed9 | Calmer stick (centre follows the thumb; light push slower at the easy end), slimmer trees and rocks and softer knocks at the easy end, steering help never bends into something solid, sound needs a 1 s hold on Select / M, outlined lesson dots |
 | bd3902a | Touch stick, buttons, pause/sound and Learn ripples have dark outlines and backing, so they show on snow and sand |
 | 279dad9 | Idle pause (after 2 min without input) resumes on any input; manual pause keeps A resume / B home |
 | 986b8db | Screen kept awake only while a level is played (`navigator.wakeLock`, `src/screen.ts`); sleeps on menus |
@@ -28,17 +28,20 @@ Public repo: no names, ages or other personal details in any file or commit.
 - Full games by automated touch at levels 0.1, 0.5 and 0.9 (all won), plus checks of the stick, speeds, sizes, knocks and sound hold.
 - When testing a new build in a browser, bypass the service worker, or the old build is served.
 - Real phone (Android 12, POCO X3): 60 fps, Learn mode, all islands, win screen, pause/resume, B does not close the app, screen sleep.
+- Same phone, build b033ed9: installed over the old one with the save kept; touch stick, buttons, pause and sound icons are clear on the snow island.
 
 ## Not yet tested (needs a real device)
 - A real joystick (Xbox mode), including rumble.
 - Sound by ear in the app.
 - Whether the new stick and easy-end values feel right to him.
+- On the phone: stick centre following the thumb, slower light push, sound hold on a joystick, touch controls on jungle and desert.
 - Android TV: install, banner on the home screen, Back button, speed, screen-sleep behaviour.
 - Tablet install from Releases; touch layout on the real screen.
 - How he actually plays: what he enjoys, where he gets stuck, how long he stays.
 
 ## Pending / next
-1. Parent: the device tests above; report what he did.
+1. Parent: the device tests above; report what he did. The easy-end changes only show below level 0.5
+   (set Challenge to "always easy" to try them at once).
 2. Workflows: GitHub warns some actions use an old Node version (still work). Update when next changing the game.
 3. Ideas, not started: more dino types, a dino home he fills up, new truck powers. Decide after watching him play.
 
@@ -50,4 +53,6 @@ Public repo: no names, ages or other personal details in any file or commit.
 - Local Android builds need JDK 21 (Android Studio's Java is too new for Gradle 8.14.3). None is kept on the laptop;
   prefer the GitHub build, or keep one JDK 21 in a fixed folder if building locally often.
 - D:\Android has Gradle 9.6 / AGP 9.4 only; the project stays on Capacitor 8's versions. Do not change D:\Android.
-- Back up the game's saved data on the phone before reinstalling or testing there.
+- Back up the game's saved data on the phone before reinstalling or testing there. Keep backups outside this repo.
+- Reading that backup: the save is in Local Storage `leveldb`; older and current values can sit in Snappy-compressed
+  `.ldb` files, so a plain text search can show a stale save. Decompress before trusting what it says.
