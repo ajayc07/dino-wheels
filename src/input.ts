@@ -9,8 +9,10 @@ export const input = {
   analog: false,
   fire: false, boost: false, jump: false,
   firePressed: false, boostPressed: false, jumpPressed: false,
-  pausePressed: false, mutePressed: false,
-  /** Menus: OK (A, Enter, Space) and Back (B, Backspace). These, pause, mute and fireMenu ignore a
+  pausePressed: false,
+  /** True once when Select or M has been held for a second, so mashing never changes the sound. */
+  mutePressed: false,
+  /** Menus: OK (A, Enter, Space) and Back (B, Backspace). These, pause and fireMenu ignore a
    *  turbo (auto-repeating) button, so holding Turbo can never race through screens. */
   okPressed: false, backPressed: false, fireMenu: false,
   /** A fresh press of any key or button, a stick push or a tap: ends the pause the game made by itself. */
@@ -37,7 +39,9 @@ window.addEventListener('blur', () => keys.clear());
 type Btns = { fire: boolean; boost: boolean; jump: boolean; pause: boolean; mute: boolean; ok: boolean; back: boolean; any: boolean };
 let prev: Btns = { fire: false, boost: false, jump: false, pause: false, mute: false, ok: false, back: false, any: false };
 /** How long each menu button has been up. Turbo releases last well under REST_MS. Long frames count as 50 ms. */
-const REST_MS = 250, rest = { fire: 0, pause: 0, mute: 0, ok: 0, back: 0, any: 0 };
+const REST_MS = 250, rest = { fire: 0, pause: 0, ok: 0, back: 0, any: 0 };
+const MUTE_HOLD_MS = 1000;
+let muteHeld = 0;
 let lastPoll = 0;
 const down = (...k: string[]) => k.some((c) => keys.has(c) || tapped.has(c));
 
@@ -123,7 +127,10 @@ export function pollInput(): void {
     rest[k] = now[k] ? 0 : rest[k] + step;
     return fresh;
   };
-  input.pausePressed = rested('pause'); input.mutePressed = rested('mute');
+  input.pausePressed = rested('pause');
+  const before = muteHeld;
+  muteHeld = now.mute ? muteHeld + step : 0;
+  input.mutePressed = before < MUTE_HOLD_MS && muteHeld >= MUTE_HOLD_MS;
   input.okPressed = rested('ok'); input.backPressed = rested('back'); input.fireMenu = rested('fire');
   // A tap is always a fresh press.
   input.anyPressed = rested('any') || input.touch.tap;
@@ -135,7 +142,8 @@ export function pollInput(): void {
 /** Treat buttons already held as used, so one press never acts in two screens. */
 export function swallow(): void {
   prev = { fire: true, boost: true, jump: true, pause: true, mute: true, ok: true, back: true, any: true };
-  Object.assign(rest, { fire: 0, pause: 0, mute: 0, ok: 0, back: 0, any: 0 });
+  Object.assign(rest, { fire: 0, pause: 0, ok: 0, back: 0, any: 0 });
+  muteHeld = Infinity; // A hold that started on the last screen does not count.
 }
 
 export function rumble(strength: number, ms: number): void {

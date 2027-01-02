@@ -31,16 +31,23 @@ export function success(quick: number): void {
 }
 export const knocked = () => learn(-0.02);
 
-/** Help with a stick or a finger: a light push drives faster, and steering that is nearly right bends to the goal. */
-export function steer(x: number, y: number, gx?: number, gy?: number): [number, number] {
+/** Trees and rocks block less when he needs help: the size of their solid part, 1 at the plain game and above. */
+export const solidSize = () => 1 - 0.4 * help();
+
+/**
+ * Help with a stick or a finger: a light push drives slower, so small moves near an egg are easier, and steering
+ * that is nearly right bends to the goal, unless something solid is that way (`clear` says so).
+ */
+export function steer(x: number, y: number, gx?: number, gy?: number, clear?: (angle: number) => boolean): [number, number] {
   const h = help(), m = Math.hypot(x, y);
   if (h <= 0 || m < 0.1) return [x, y];
-  const m2 = m + (1 - m) * 0.7 * h;
+  const m2 = m * (1 - 0.4 * h * (1 - Math.min(1, m)));
   let a = Math.atan2(y, x);
   if (gx !== undefined && gy !== undefined && Math.hypot(gx, gy) > 90) {
     const d = Math.atan2(gy, gx) - a, off = Math.atan2(Math.sin(d), Math.cos(d));
     // Full help when nearly right, fading to none at 0.8 rad, so the truck never swings at the edge.
-    a += off * 0.6 * h * Math.min(1, Math.max(0, (0.8 - Math.abs(off)) / 0.4));
+    const bent = a + off * 0.6 * h * Math.min(1, Math.max(0, (0.8 - Math.abs(off)) / 0.4));
+    if (!clear || clear(bent)) a = bent;
   }
   return [Math.cos(a) * m2, Math.sin(a) * m2];
 }

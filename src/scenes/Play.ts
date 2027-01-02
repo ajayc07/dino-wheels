@@ -4,7 +4,7 @@ import { ISLAND_SCALE, makeIsland } from '../art';
 import { input, pollInput, swallow, rumble } from '../input';
 import { save, persist, addPlay, timeLeft } from '../save';
 import { sfx, engine, setTense, toggleMute } from '../audio';
-import { tune, help, startPace, played, success, knocked, steer } from '../adapt';
+import { tune, help, startPace, played, success, knocked, steer, solidSize } from '../adapt';
 
 type Img = Phaser.GameObjects.Image;
 interface Solid { x: number; y: number; r: number; img?: Img; rock?: boolean }
@@ -279,7 +279,7 @@ export class Play extends Phaser.Scene {
       this.burst(this.px, this.py + 10, 0xf4d690, 10);
       if (this.lessonId === 'jump') this.lessonStep();
     }
-    let [mx, my] = this.guideMode || !input.analog ? [input.x, input.y] : steer(input.x, input.y, this.goal && this.goal.x - this.px, this.goal && this.goal.y - this.py);
+    let [mx, my] = this.guideMode || !input.analog ? [input.x, input.y] : steer(input.x, input.y, this.goal && this.goal.x - this.px, this.goal && this.goal.y - this.py, (a) => air || this.clearWay(a, mega));
     const moving = Math.hypot(mx, my) > 0.1;
     if (moving) this.heading = Phaser.Math.Angle.RotateTo(this.heading, Math.atan2(my, mx), 9 * dt);
     else if (this.turbo > 0 || flying) { mx = Math.cos(this.heading); my = Math.sin(this.heading); }
@@ -301,7 +301,7 @@ export class Play extends Phaser.Scene {
           else if (s.img && !this.tweens.isTweening(s.img)) this.tweens.add({ targets: s.img, angle: 12, duration: 90, yoyo: true, repeat: 1 });
           continue;
         }
-        if (this.pushOut(s.x, s.y, s.r + 30) && this.bumpCool <= 0 && this.turbo > 0) { this.bumpCool = 300; sfx.bump(); }
+        if (this.pushOut(s.x, s.y, this.blockRadius(s)) && this.bumpCool <= 0 && this.turbo > 0) { this.bumpCool = 300; sfx.bump(); }
       }
       for (const r of this.ramps) {
         if (!mega && moving && dist(this.px, this.py, r.x, r.y) < 70) {
@@ -333,6 +333,21 @@ export class Play extends Phaser.Scene {
         this.tweens.add({ targets: p, scale: 0, alpha: 0, duration: 450, onComplete: () => p.destroy() });
       }
     }
+  }
+
+  private blockRadius(s: Solid): number { return (s.r + 30) * solidSize(); }
+  /** Nothing solid between the truck and the goal (looking at most 300 px) when heading at this angle. */
+  private clearWay(angle: number, mega: boolean): boolean {
+    const dx = Math.cos(angle), dy = Math.sin(angle), far = this.goal ? Math.min(300, dist(this.px, this.py, this.goal.x, this.goal.y)) : 300;
+    const hits = (x: number, y: number, r: number) => {
+      const along = (x - this.px) * dx + (y - this.py) * dy;
+      // Behind him, or only touching while he drives away, is not in the way.
+      if (along <= 0) return false;
+      const near = Math.min(along, far);
+      return dist(this.px + dx * near, this.py + dy * near, x, y) < r;
+    };
+    // The giant robot smashes trees and rocks; only the volcano stops it.
+    return !hits(VOLCANO.x, VOLCANO.y - 40, 250) && (mega || !this.solids.some((s) => hits(s.x, s.y, this.blockRadius(s))));
   }
 
   /** Landing from a jump stomps whatever is close by. */
@@ -480,7 +495,7 @@ export class Play extends Phaser.Scene {
         else if (this.bumpCool <= 0) {
           this.bumpCool = 700; sfx.bump(); rumble(0.5, 150);
           const a = Math.atan2(this.py - c.y, this.px - c.x);
-          const push = tune(380, 620, 620); if (this.playing) knocked();
+          const push = tune(220, 620, 620); if (this.playing) knocked();
           this.kx = Math.cos(a) * push; this.ky = Math.sin(a) * push; c.vx = -Math.cos(a) * 90; c.vy = -Math.sin(a) * 90; c.t = 1;
         }
       }
@@ -542,8 +557,8 @@ export class Play extends Phaser.Scene {
     this.bossT -= dt;
     const d = dist(this.px, this.py, this.bossX, this.bossY - 40);
     if (this.bossT <= 0 && d < 720) {
-      this.bossT = tune(3.6, 2.3, 1.6);
-      const fast = tune(190, 260, 340);
+      this.bossT = tune(5.5, 2.3, 1.6);
+      const fast = tune(150, 260, 340);
       const a = Math.atan2(this.py - (this.bossY - 130), this.px - this.bossX);
       this.balls.push({ img: this.add.image(this.bossX, this.bossY - 130, 'lavaball').setDepth(8600).setTint(THEMES[this.n].shot), vx: Math.cos(a) * fast, vy: Math.sin(a) * fast, life: 3 });
       sfx.honk();
@@ -552,7 +567,7 @@ export class Play extends Phaser.Scene {
       const l = this.balls[i];
       l.life -= dt; l.img.x += l.vx * dt; l.img.y += l.vy * dt; l.img.angle += 200 * dt;
       const hit = this.flyLeft <= 0 && this.jumpLeft <= 0 && dist(l.img.x, l.img.y, this.px, this.py) < 55;
-      if (hit && this.megaLeft <= 0) { if (this.playing) knocked(); this.kx = l.vx * 2.4; this.ky = l.vy * 2.4; sfx.bump(); rumble(0.8, 250); this.cameras.main.shake(150, 0.008); }
+      if (hit && this.megaLeft <= 0) { if (this.playing) knocked(); const shove = tune(1.5, 2.4, 2.4); this.kx = l.vx * shove; this.ky = l.vy * shove; sfx.bump(); rumble(0.8, 250); this.cameras.main.shake(150, 0.008); }
       if (hit || l.life <= 0) { this.burst(l.img.x, l.img.y, 0xff8a2a, 12); l.img.destroy(); this.balls.splice(i, 1); }
     }
     if (d < 130 && this.flyLeft <= 0 && this.jumpLeft <= 0) {

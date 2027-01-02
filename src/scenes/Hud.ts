@@ -8,6 +8,8 @@ import { save, timeLeft } from '../save';
 
 /** Outline and backing of the touch controls, so white parts also show on snow and sand. */
 const DARK = 0x1d2430;
+/** Radius of the touch stick's base. */
+const STICK_R = 90;
 
 /** Counters, power bar, touch controls, pause and the win screen. */
 export class Hud extends Phaser.Scene {
@@ -141,13 +143,17 @@ export class Hud extends Phaser.Scene {
     }
     // Lesson dots: which lesson he is on; big dots: steps of this lesson done.
     LESSONS.forEach((_, i) => {
+      const x = w / 2 - 45 + i * 30;
+      this.dots.fillStyle(DARK, 0.5); this.dots.fillCircle(x, 238, 9);
       this.dots.fillStyle(i < p.lesson ? 0xffd12e : 0xffffff, i <= p.lesson ? 1 : 0.35);
-      this.dots.fillCircle(w / 2 - 45 + i * 30, 238, 9);
+      this.dots.fillCircle(x, 238, 9);
+      this.dots.lineStyle(3, DARK); this.dots.strokeCircle(x, 238, 10.5);
     });
     if (!celebrating) for (let i = 0; i < p.lessonNeed; i++) {
       const x = w / 2 - (p.lessonNeed - 1) * 24 + i * 48;
       this.dots.lineStyle(4, 0xffffff); this.dots.fillStyle(i < p.lessonCount ? 0xffd12e : 0x0d2b4a, i < p.lessonCount ? 1 : 0.6);
       this.dots.fillCircle(x, 274, 16); this.dots.strokeCircle(x, 274, 16);
+      this.dots.lineStyle(3, DARK); this.dots.strokeCircle(x, 274, 19.5);
     }
     if (celebrating) return;
     // Nothing happening for a while: bounce the card and ring a bell.
@@ -196,7 +202,13 @@ export class Hud extends Phaser.Scene {
     for (const ptr of [this.input.pointer1, this.input.pointer2, this.input.pointer3, this.input.pointer4, this.input.mousePointer]) {
       if (!ptr?.isDown) continue;
       if (this.stick?.id === ptr.id) {
-        const dx = ptr.x - this.stick.x, dy = ptr.y - this.stick.y, d = Math.hypot(dx, dy);
+        let dx = ptr.x - this.stick.x, dy = ptr.y - this.stick.y, d = Math.hypot(dx, dy);
+        // Dragged past the rim: the centre comes along, so turning back is always a short move.
+        if (d > STICK_R) {
+          const k = STICK_R / d;
+          this.stick.x = ptr.x - dx * k; this.stick.y = ptr.y - dy * k;
+          dx *= k; dy *= k; d = STICK_R;
+        }
         if (d > 14) { const m = Math.min(1, d / 70); tx = (dx / d) * m; ty = (dy / d) * m; }
       } else if (touch) for (const b of this.buttons) if (Phaser.Math.Distance.Between(ptr.x, ptr.y, b.x, b.y) < b.r) b.key === 'fire' ? (fire = true) : b.key === 'jump' ? (jump = true) : (boost = true);
     }
@@ -205,8 +217,8 @@ export class Hud extends Phaser.Scene {
     Object.assign(input.touch, { x: tx, y: ty, fire, boost, jump });
     if (touch) {
       const sx = this.stick?.x ?? 150, sy = this.stick?.y ?? h - 150;
-      this.pad.fillStyle(DARK, 0.35); this.pad.fillCircle(sx, sy, 90);
-      this.pad.fillStyle(0xffffff, 0.22); this.pad.fillCircle(sx, sy, 90);
+      this.pad.fillStyle(DARK, 0.35); this.pad.fillCircle(sx, sy, STICK_R);
+      this.pad.fillStyle(0xffffff, 0.22); this.pad.fillCircle(sx, sy, STICK_R);
       this.pad.lineStyle(4, 0xffffff, 0.9); this.pad.strokeCircle(sx, sy, 88);
       this.pad.lineStyle(6, DARK, 0.85); this.pad.strokeCircle(sx, sy, 93);
       const kx = sx + tx * 60, ky = sy + ty * 60;
